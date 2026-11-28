@@ -41,7 +41,7 @@ Webブラウザ（PC版Chrome か Edge）で、マクロの編集、キー割り
 | 3 | 手はんだ部品と、下の「自分で用意するもの」を買う・3D プリントする | [pcb/README.md](pcb/README.md#自分ではんだ付けする部品)、下の表 |
 | 4 | ソケットとエンコーダーをはんだ付けし、ファームウェアを書き込む | 下の「書き込み」 |
 | 5 | プレートを重ねてネジで留め、スイッチ・キーキャップ・ノブを付ける | 下の「組み立て」 |
-| 6 | （好みで）バンパーケースを付ける | [bumper-case/README.md](bumper-case/README.md) |
+| 6 | （好みで）バンパーケースを付ける。または、プレートの代わりに 3D プリントケースを使う | [bumper-case/README.md](bumper-case/README.md)、[printed-case/README.md](printed-case/README.md) |
 
 ### 1〜2. 注文するもの（まとめ）
 
@@ -118,6 +118,7 @@ M2×3mm スペーサー
 | ノブ：選び方、ファイル一覧、印刷のコツ | [knob/README.md](knob/README.md) |
 | 設定ツール：使い方、できること、制約 | [docs/README.md](docs/README.md) |
 | バンパーケース：足・前後ガード・縦置きスタンドの 3D データ、取り付け方 | [bumper-case/README.md](bumper-case/README.md) |
+| 3D プリントケース：トップ・ボトムプレートの代わりになる一体型ケース（足・外周の壁つき）の 3D データ、組み立て方 | [printed-case/README.md](printed-case/README.md) |
 | キーキャップ：43キー分の 3D データ（2色・フルカラー）、十字穴の合わせ込み、印刷設定 | [keycaps/README.md](keycaps/README.md) |
 
 ## Files
@@ -134,6 +135,7 @@ M2×3mm スペーサー
 | `knob/` | ロータリーエンコーダー用ノブ（STL / FreeCAD マクロ） |
 | `keycaps/` | キーキャップ（3MF / 生成スクリプト） |
 | `bumper-case/` | バンパーケース（足・前後ガード・縦置きスタンドの STL / 生成スクリプト） |
+| `printed-case/` | 3D プリントケース（トップケース・ボトムケースの STL / 生成スクリプト） |
 | `images/` | 写真 |
 | `docs/` | 設定ツール（GitHub Pages で公開しているページ） |
 
