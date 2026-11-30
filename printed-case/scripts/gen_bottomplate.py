@@ -1,6 +1,9 @@
-# ogm10-Jupiter 3D プリント用ボトムプレート（足一体型）
+# ogm10-Jupiter 3D プリント用ボトムケース（プレート + 差し込み式の足）
 #   ・外形は plate/ogm10-Jupiter-bottom-plate.json（= 基板の外形 + USB-C 下の切り欠き）。足も外形の内側に収める
-#   ・左右の端に、バンパーケースの足と同じ形のフィン（約 19° の傾き、アーチ、ストラップ穴、後端の斜めカット）を付ける
+#   ・足は別パーツ（2 個、左右共通）。バンパーケースの足と同じ形のフィン（約 19° の傾き、アーチ、ストラップ穴、後端の斜めカット）。
+#     プレートの下面の左右の端に彫ったあり溝に、キーボードの横（左右の端）から差し込む。
+#     どちらのパーツも、サポートなしで刷れる向きで書き出す（プレート: 底面（机側）を下、足: 横に寝かせる）
+#   ・SEPARATE_FEET = False にすると、足をプレートと一体にした以前の形になる
 #   ・ネジ（M2x4mm、下から）は今までと同じ。プレートを厚くしたぶん、ネジの頭は座ぐりで沈める
 #   ・外周に壁を立て、プレートと基板の間（スペーサーのすき間）を側面からふさぐ。基板の裏の部品が端に寄っている所だけ、
 #     その部品の下で壁を低くする（部品の位置は pcb/ogm10-Jupiter-pcb.json のパッドから読む）
@@ -21,13 +24,37 @@ CB_D, CB_H = 4.4, 1.6      # 下からの座ぐり（M2x4 の頭を沈める）:
 # ---- 足（フィン）: 断面は Y-Z、左右の端に X 方向へ FIN_T の厚さ ----
 SLOPE = math.tan(math.radians(19.2))   # 机面の傾き（バンパーケースの足と同じ）
 FIN_T = 5.25               # フィンの厚さ（X）
-TOP_BAND = 2.0             # プレートの下に付ける梁の厚さ（フィンの上の梁。プレートと合わせて 5mm）
+TOP_BAND = 2.0             # 一体型のとき: プレートの下に付ける梁の厚さ（フィンの上の梁）
+SEPARATE_FEET = True       # 足を別パーツにする
+ATTACH = 'snap'            # 足の取り付け方: 'snap' = ダボ + スナップ（下から押し込む） / 'dovetail' = あり溝（横から差し込む）
+# ---- ATTACH = 'snap' ----
+FOOT_X0 = 1.2              # 足の外側の面と、プレートの端とのすき間（プレートの穴を外側から閉じておくため）
+TAB_Y = [40.0, 64.0]       # ダボ（足の上の四角い出っぱり。位置決め）の位置（Y）
+TAB_W, TAB_H = 4.0, 2.0    # ダボの幅（Y）/ 高さ。X は足の厚さいっぱい
+TAB_CLR, TAB_DEPTH = 0.2, 2.3   # ダボ穴のすき間（片側）/ 深さ（プレート 3mm のうち）
+SNAP_Y = 18.0              # スナップ（ツメ）の位置（Y）。基板の裏の部品（ソケット・ダイオード）を避けた所
+SNAP_T = 1.0               # ツメの腕の厚さ（Y）
+SNAP_ROOT = 4.5            # ツメの腕の付け根の深さ（足の上面から下へ）。長いほどしなりやすい
+SNAP_HOOK = 0.5            # ツメのかかり（プレートの上面に掛かる量）
+SNAP_GAP = 0.8             # ツメがしなるためのすき間（足の中と穴の中）
+SNAP_CLR = 0.2             # ツメの穴のすき間
+RAIL_H = 0.0               # プレートの下のレール（足を差し込む所）の高さ。0 のときはレールなしで、あり溝をプレートの下面に直接彫る
+                           # （下面がほぼ平らになり、底面を下にして刷れる）
+RAIL_STOP = 1.6            # レールの奥の止め壁の厚さ（足はここで止まる）
+FIN_STRUT = 2.0            # 足の上の梁の厚さ
+DT_Y = [16.0, 38.0, 60.0]  # あり（足の上の出っぱり）の位置（Y）
+DT_W0, DT_H = 5.0, 1.4     # ありの根元の幅 / 高さ（45° で上へ広がる）
+FIT = 0.15                 # あり溝とありのすき間（片側）
+DETENT = True              # 抜け止めの小さな突起（足）とくぼみ（レール）
+DET_R, DET_H = 0.8, 0.25   # 突起の球の半径 / 出っぱり
 SOLE_W = 5.0               # 底の梁の厚さ（垂直方向）
 ARCH_W = 3.4               # アーチの太さ
 ARCH_Y_TOP, ARCH_Y_BOT, ARCH_SAG = 41.1, 64.1, 8.0   # アーチが上の梁に合流する位置 / 足元 / 膨らみ
 TAIL_CUT_Y = 70.1          # 後端の斜めカットが底の梁の上面から始まる位置
 TAIL_Y = 73.8              # 斜めカットの延長線が机面に届く位置
 TIP_FLAT = 1.2             # 先端を机面に垂直に切り落とす高さ
+REAR_POST = True           # 後ろの支え: 机に当たる後端から、足の上面（基板側）の後端まで
+POST_W = 3.0               # 後ろの支えの太さ
 STRAP = True               # ストラップ穴（左右とも）
 STRAP_Y, STRAP_R, STRAP_HOLE_D, STRAP_LIFT = 67.1, 3.2, 3.0, -0.8
 # ---- 側面の壁: プレートと基板の間（スペーサー 3mm のすき間）を外周でふさぐ ----
@@ -38,6 +65,9 @@ WALL_GAP = 0.15            # 壁の上端と基板の下面のすき間
 OBS_CLR = 0.3              # 基板の裏の部品と壁のすき間（横方向）
 USB_WALL = False           # USB-C の切り欠きのまわりの壁（コネクタをレジンで補強しているときは False。側面に当たるため）
 USB_WALL_CLR = 1.0         # 切り欠きのまわりで壁を消す範囲（切り欠きの縁から）
+USB_DIVIDER = True         # 並んだ USB-C の切り欠きの間に仕切り壁を立てる
+USB_DIVIDER_LEN = 4.75     # 仕切り壁の長さ（奥の端から。切り欠きの深さ 9.5mm の半分。それより奥はキースイッチに当たる）
+USB_FLOOR_T = 1.5          # USB-C の切り欠きの底をふさぐ板の厚さ（プレートの半分。0 で切り欠きのまま）
 OBS_CLR_Z = 0.25           # 部品の下で壁を低くするときの、部品とのすき間（高さ方向）
 # 基板の裏に出る部品のパッド（はんだ付けの部分）の高さ（基板の下面から）。名前の先頭で決める。
 # 壁がこのパッドの下に掛かるところだけ、壁を低くする。ソケットと SOIC は、端に来るのは金属の足（パッド）だけなので低め
@@ -49,7 +79,7 @@ COLLAR_ID = 3.8            # 内径（六角 3.0mm 対辺（対角 3.46mm）や�
 COLLAR_WALL = 1.0          # 筒の厚さ
 COLLAR_H = 2.0             # 筒の高さ（まわりに部品がないとき）。スペーサーは 3mm
 COLLAR_OBS_H = [('SW', 1.9)]   # 筒の高さを決めるときの部品の高さ（ソケットは本体ごと 1.9mm）。ほかは OBS_H と同じ
-MID_FINS = []              # 真ん中にもフィンを足すときは、その X 位置（中心）を並べる。例: [114.6]
+MID_FINS = []              # 一体型（SEPARATE_FEET = False）のとき、真ん中にもフィンを足す X 位置（中心）。例: [114.6]
 
 def mm(x, y):
     return ((x - X0) * U, DEPTH - (y - Y_REAR) * U)
@@ -87,8 +117,11 @@ def prism_yz(poly, x0, x1):
 desk = lambda y: -SLOPE * y                     # 机面（プレートの下面の手前の角を通る）
 sole_top = lambda y: desk(y) + SOLE_W           # 底の梁の上面
 
+TOP0 = -RAIL_H if SEPARATE_FEET else 0.0        # 足の上面（レールなし・一体型ではプレートの下面）
+STRUT = FIN_STRUT if SEPARATE_FEET else TOP_BAND  # 足の上の梁の厚さ
+
 def arch_line():
-    a1 = np.array([ARCH_Y_BOT, sole_top(ARCH_Y_BOT) - 2.5]); a2 = np.array([ARCH_Y_TOP, -TOP_BAND / 2])
+    a1 = np.array([ARCH_Y_BOT, sole_top(ARCH_Y_BOT) - 2.5]); a2 = np.array([ARCH_Y_TOP, TOP0 - STRUT / 2])
     mid = (a1 + a2) / 2; ch = a2 - a1; nrm = np.array([ch[1], -ch[0]]) / np.linalg.norm(ch)
     if nrm[1] < 0: nrm = -nrm
     apex = mid + ARCH_SAG * nrm
@@ -100,19 +133,26 @@ def arch_line():
 
 def fin_section():
     """フィンの断面（Y-Z）。プレートより下の部分だけ"""
-    region = sg.Polygon([(0, 0), (DEPTH, 0), (DEPTH, desk(DEPTH)), (0, 0)])     # プレートの下面と机面の間
-    top = sg.box(-1, -TOP_BAND, DEPTH + 1, 0.01)
+    region = sg.Polygon([(0, 0), (DEPTH, 0), (DEPTH, desk(DEPTH)), (0, 0)]).intersection(sg.box(-1, -100, DEPTH + 1, TOP0))   # 足の上面と机面の間
+    top = sg.box(-1, TOP0 - STRUT, DEPTH + 1, TOP0 + 0.01)
     sole = sg.Polygon([(-1, sole_top(-1)), (DEPTH + 5, sole_top(DEPTH + 5)), (DEPTH + 5, -100), (-1, -100)])
-    arch = arch_line().buffer(ARCH_W / 2, cap_style=2).difference(sg.box(-50, -100, ARCH_Y_TOP + 2.5, -TOP_BAND))
+    arch = arch_line().buffer(ARCH_W / 2, cap_style=2).difference(sg.box(-50, -100, ARCH_Y_TOP + 4.0, TOP0 - STRUT))
     mat = so.unary_union([top, sole, arch]).intersection(region)
     mat = mat.buffer(0.3, join_style=1).buffer(-0.3, join_style=1).intersection(region)
     # 後端: 底の梁の上面から机面の先端へ斜めにカットし、先端は机面に垂直に TIP_FLAT だけ切り落とす
     p1, p2 = np.array([TAIL_CUT_Y, sole_top(TAIL_CUT_Y)]), np.array([TAIL_Y, desk(TAIL_Y)])
-    mat = mat.difference(sg.Polygon([tuple(p1), tuple(p2), (TAIL_Y + 30, desk(TAIL_Y)), (TAIL_Y + 30, -TOP_BAND - 0.01), (TAIL_CUT_Y, -TOP_BAND - 0.01)]))
+    mat = mat.difference(sg.Polygon([tuple(p1), tuple(p2), (TAIL_Y + 30, desk(TAIL_Y)), (TAIL_Y + 30, TOP0 - STRUT - 0.01), (TAIL_CUT_Y, TOP0 - STRUT - 0.01)]))
     u = np.array([1.0, -SLOPE]) / math.hypot(1.0, SLOPE); n = np.array([-u[1], u[0]])
     cut_dir = p1 - p2; tip = p2 + cut_dir * (TIP_FLAT / (cut_dir @ n))
     t0, t1 = tip - n * 5, tip + n * 20
     mat = mat.difference(sg.Polygon([tuple(t0), tuple(t1), tuple(t1 + u * 30), tuple(t0 + u * 30)]))
+    if REAR_POST:   # 机に当たる後端（先端の切り口の下）から、足の上面の後端まで、後ろ面が一直線になる支え
+        b0 = tip - n * TIP_FLAT; ptop = np.array([DEPTH, TOP0])
+        d = (ptop - b0) / np.linalg.norm(ptop - b0); nf = np.array([-d[1], d[0]])   # 手前向き
+        post = sg.Polygon([tuple(b0 - d * 2), tuple(ptop + d * 2), tuple(ptop + d * 2 + nf * POST_W), tuple(b0 - d * 2 + nf * POST_W)])
+        mat = mat.union(post.intersection(region))
+        # 後ろ面をこの直線にそろえる（それより後ろに出る部分を切る）
+        mat = mat.difference(sg.Polygon([tuple(b0 - d * 5), tuple(ptop + d * 5), tuple(ptop + d * 5 - nf * 20), tuple(b0 - d * 5 - nf * 20)]))
     if STRAP:
         b = np.array([STRAP_Y, sole_top(STRAP_Y)]); c = b + n * STRAP_LIFT
         lug = sg.Point(*c).buffer(STRAP_R, resolution=48).union(
@@ -149,6 +189,12 @@ def wall(outline):
         notches = sg.box(*outline.bounds).difference(outline)
         notches = [g for g in getattr(notches, 'geoms', [notches]) if g.area > 50]
         for g in notches: ring = ring.difference(g.buffer(WALL_T + USB_WALL_CLR, join_style=2))
+        if USB_DIVIDER:   # 並んだ切り欠きの間には、奥の端から切り欠きの奥（USB の差し込み口の奥）までの仕切り壁を立てる
+            nb = sorted(g.bounds for g in notches)
+            for a, b in zip(nb, nb[1:]):
+                x0, x1 = a[2] + WALL_T + USB_WALL_CLR, b[0] - WALL_T - USB_WALL_CLR
+                if 0.6 < x1 - x0 < 10:
+                    ring = ring.union(sg.box(x0, DEPTH - USB_DIVIDER_LEN, x1, DEPTH).intersection(outline))
     top = T + SPACER - WALL_GAP
     m = ext(ring, T - 0.01, top)
     low = []
@@ -177,9 +223,89 @@ def collars(holes):
         info.append(round(top, 2))
     return m, info
 
+def dovetail(yc, grow=0.0):
+    """あり（足の上の出っぱり）の断面（Y-Z）。grow はすき間ぶん太らせる量（溝を作るとき）"""
+    w = DT_W0 / 2
+    p = sg.Polygon([(yc - w, TOP0 - 0.5), (yc + w, TOP0 - 0.5), (yc + w, TOP0), (yc + w + DT_H, TOP0 + DT_H),
+                    (yc - w - DT_H, TOP0 + DT_H), (yc - w, TOP0)])
+    return p.buffer(grow, join_style=2) if grow else p
+
+def rail_section():
+    """プレートの下のレールの断面（Y-Z）。机面より上だけ"""
+    region = sg.Polygon([(0, 0), (DEPTH, 0), (DEPTH, desk(DEPTH)), (0, 0)])
+    return sg.box(0, TOP0, DEPTH, 0.01).intersection(region)
+
+def foot():
+    """足 1 個（左の端に取り付けた位置。右は同じものを右の端に付ける）"""
+    if ATTACH == 'snap':
+        return prism_yz(foot_snap_section(), FOOT_X0, FOOT_X0 + FIN_T)
+    sec = fin_section().union(so.unary_union([dovetail(y) for y in DT_Y]).difference(sg.box(-50, -100, 200, TOP0 - 0.4)))
+    f = prism_yz(sec.buffer(0), 0, FIN_T)
+    if DETENT:   # 真ん中のありの上面、厚さの中央に小さな突起
+        yc = DT_Y[len(DT_Y) // 2]
+        f = f + (M.Manifold.sphere(DET_R, 32).translate((FIN_T / 2, yc, TOP0 + DT_H + DET_H - DET_R)) ^
+                 M.Manifold.cube((4, 4, DET_R)).translate((FIN_T / 2 - 2, yc - 2, TOP0 + DT_H - 0.01)))
+    return f
+
+def rails(L):
+    """左右の端のレール（あり溝つき）。足は外側の端から差し込み、奥の止め壁で止まる"""
+    sec = rail_section(); groove = so.unary_union([dovetail(y, FIT) for y in DT_Y])
+    out = None
+    for side in (0, 1):
+        x0, x1 = (0.0, FIN_T + FIT + RAIL_STOP) if side == 0 else (L - FIN_T - FIT - RAIL_STOP, L)
+        r = prism_yz(sec, x0, x1)
+        g0, g1 = (-1.0, FIN_T + FIT) if side == 0 else (L - FIN_T - FIT, L + 1)
+        r = r - prism_yz(groove, g0, g1)
+        if DETENT:
+            yc = DT_Y[len(DT_Y) // 2]; xc = FIN_T / 2 if side == 0 else L - FIN_T / 2
+            r = r - M.Manifold.sphere(DET_R + 0.1, 32).translate((xc, yc, TOP0 + DT_H + FIT + DET_H - DET_R))
+        out = r if out is None else out + r
+    return out
+
+def foot_snap_section():
+    """スナップ式の足の断面（Y-Z）: フィン + ダボ + ツメ（腕とフック）"""
+    sec = fin_section()
+    for y in TAB_Y:                                    # ダボ
+        sec = sec.union(sg.box(y - TAB_W / 2, TOP0 - 0.5, y + TAB_W / 2, TOP0 + TAB_H))
+    ya = SNAP_Y; zc = TOP0 + T + 0.15; zt = zc + 1.3
+    sec = sec.difference(sg.box(ya - SNAP_GAP, TOP0 - SNAP_ROOT, ya, TOP0 + 0.01))          # 腕の手前のすき間（しなる側）
+    sec = sec.difference(sg.box(ya + SNAP_T, TOP0 - SNAP_ROOT, ya + SNAP_T + 0.4, TOP0 + 0.01))   # 腕の奥のすき間
+    arm = sg.box(ya, TOP0 - SNAP_ROOT - 0.5, ya + SNAP_T, zt)
+    # フック: 下側（掛かる面）は 30°。強く引けば外れる。上側は差し込むときのガイドの斜面
+    hook = sg.Polygon([(ya + SNAP_T - 0.01, zc), (ya + SNAP_T + SNAP_HOOK, zc + SNAP_HOOK * math.tan(math.radians(30))),
+                       (ya + SNAP_T + SNAP_HOOK, zc + 0.5), (ya + SNAP_T - 0.01, zt)])
+    return sec.union(arm).union(hook).buffer(0)
+
+def snap_cuts(L):
+    """スナップ式: プレートのダボ穴（下から、止まり穴）とツメの穴（貫通）"""
+    out = None
+    for side in (0, 1):
+        fx0 = FOOT_X0 if side == 0 else L - FOOT_X0 - FIN_T
+        x0, x1 = fx0 - SNAP_CLR, fx0 + FIN_T + SNAP_CLR
+        for y in TAB_Y:
+            c = M.Manifold.cube((x1 - x0, TAB_W + 2 * TAB_CLR, TAB_DEPTH + 1)).translate((x0, y - TAB_W / 2 - TAB_CLR, -1))
+            out = c if out is None else out + c
+        ys0, ys1 = SNAP_Y - SNAP_GAP - SNAP_CLR, SNAP_Y + SNAP_T + SNAP_CLR
+        out = out + M.Manifold.cube((x1 - x0, ys1 - ys0, T + 2)).translate((x0, ys0, -1))
+    return out
+
+def grooves(L):
+    """レールなしのとき: プレートの下面に直接彫る、左右の端のあり溝（外側の端から開き、FIN_T の奥で止まる）"""
+    groove = so.unary_union([dovetail(y, FIT) for y in DT_Y])
+    out = prism_yz(groove, -1.0, FIN_T + FIT) + prism_yz(groove, L - FIN_T - FIT, L + 1)
+    if DETENT:
+        yc = DT_Y[len(DT_Y) // 2]
+        for xc in (FIN_T / 2, L - FIN_T / 2):
+            out = out + M.Manifold.sphere(DET_R + 0.1, 32).translate((xc, yc, TOP0 + DT_H + FIT + DET_H - DET_R))
+    return out
+
 def build():
     outline, holes = plate_data()
     m = ext(outline, 0, T)
+    if USB_FLOOR_T > 0:   # USB-C の切り欠きの底を薄い板でふさぐ（下面は平らのまま。コネクタの下は 1.3mm ほど空く）
+        notch = sg.box(*outline.bounds).difference(outline)
+        notch = so.unary_union([g for g in getattr(notch, 'geoms', [notch]) if g.area > 50])
+        m = m + ext(notch.buffer(0.01, join_style=2).intersection(sg.box(*outline.bounds)), 0, USB_FLOOR_T)
     low = []
     if WALL:
         w, low = wall(outline); m = m + w
@@ -190,29 +316,45 @@ def build():
     for h in holes:
         m = m - M.Manifold.cylinder(T + 2, SCREW_D / 2, SCREW_D / 2, 48).translate((h[0], h[1], -1))
         m = m - M.Manifold.cylinder(CB_H + 1, CB_D / 2, CB_D / 2, 48).translate((h[0], h[1], -1))
-    sec = fin_section()
     L = outline.bounds[2]
-    spans = [(0.0, FIN_T), (L - FIN_T, L)] + [(x - FIN_T / 2, x + FIN_T / 2) for x in MID_FINS]
-    for x0, x1 in spans:
-        m = m + prism_yz(sec, x0, x1)
+    if SEPARATE_FEET and RAIL_H > 0:
+        m = m + rails(L)
+    elif SEPARATE_FEET and ATTACH == 'snap':
+        m = m - snap_cuts(L)
+    elif SEPARATE_FEET:
+        m = m - grooves(L)
+    else:
+        sec = fin_section()
+        spans = [(0.0, FIN_T), (L - FIN_T, L)] + [(x - FIN_T / 2, x + FIN_T / 2) for x in MID_FINS]
+        for x0, x1 in spans:
+            m = m + prism_yz(sec, x0, x1)
     # 足を外形の内側に収める（角の丸めなど）
-    m = m ^ ext(outline, -60, T + SPACER + 1)
+    clip = outline
+    if USB_FLOOR_T > 0:   # 切り欠きの底の板も残す
+        nt = sg.box(*outline.bounds).difference(outline)
+        clip = outline.union(so.unary_union([g for g in getattr(nt, 'geoms', [nt]) if g.area > 50]).buffer(0.01, join_style=2)).intersection(sg.box(*outline.bounds))
+    m = m ^ ext(clip, -60, T + SPACER + 1)
     return m, dict(holes=len(holes), length=round(L, 2), wall_lowered=low, collar_heights=col)
 
-def export(out):
-    m, info = build()
+def save(m, path, rot):
     me = m.to_mesh()
     t = trimesh.Trimesh(np.array(me.vert_properties)[:, :3].astype(float), np.array(me.tri_verts), process=True)
-    # 印刷の向き: 上面（基板側）をベッドに置く（手前-奥の軸まわりに 180° 回すだけ。鏡像にはしない）
-    t.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
-    t.apply_translation(-t.bounds[0])
-    path = f'{out}/ogm10-Jupiter-bottom-plate-3dp.stl'; t.export(path)
+    t.apply_transform(rot); t.apply_translation(-t.bounds[0]); t.export(path)
     r = trimesh.load(path)
     if not r.is_watertight:
         r.merge_vertices(digits_vertex=5); r.update_faces(r.nondegenerate_faces(height=1e-7)); r.remove_unreferenced_vertices()
         if not r.is_watertight: r.fill_holes()
         r.export(path); r = trimesh.load(path)
-    info.update(size=np.round(r.extents, 2).tolist(), watertight=bool(r.is_watertight), bodies=int(r.body_count), volume_cm3=round(r.volume / 1000, 2))
+    return dict(size=np.round(r.extents, 2).tolist(), watertight=bool(r.is_watertight), bodies=int(r.body_count), volume_cm3=round(r.volume / 1000, 2))
+
+def export(out):
+    m, info = build()
+    # プレート: レールなしのときは底面（机側）をベッドに置く。レールありのときは上面（基板側）を下にする（180° 回すだけ。鏡像にはしない）
+    rot = np.eye(4) if (SEPARATE_FEET and RAIL_H <= 0) else trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0])
+    info['plate'] = save(m, f'{out}/ogm10-Jupiter-bottom-plate-3dp.stl', rot)
+    if SEPARATE_FEET:
+        # 足: 横に寝かせる（X を上に。断面がそのままベッドに載る）
+        info['foot'] = save(foot(), f'{out}/ogm10-Jupiter-bottom-foot-3dp.stl', trimesh.transformations.rotation_matrix(-math.pi / 2, [0, 1, 0]))
     return info
 
 if __name__ == '__main__':
