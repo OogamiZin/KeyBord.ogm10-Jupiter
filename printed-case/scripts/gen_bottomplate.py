@@ -19,14 +19,16 @@ DEPTH = 76.2
 # ---- プレート ----
 T = 3.0                    # 厚さ（上面 = スペーサーの座面。元の FR-4 は 1.6mm）
 SCREW_D = 2.4              # M2 ネジ穴
-CB_D, CB_H = 4.4, 1.6      # 下からの座ぐり（M2x4 の頭を沈める）: 直径, 深さ。残り 1.4mm + スペーサー 3mm にネジが 2.6mm 掛かる
+CB_D, CB_H = 4.4, 1.6      # 下からの座ぐり（M2x4 の頭を沈める）: 直径, 深さ
+CB_CHAMFER = True          # 座ぐりの天井を 45° の斜面にする（底面を下にして刷るとき、天井が水平の張り出しにならないように）。
+                           # ネジの頭は斜面の途中（直径 3.8mm の所）で止まり、スペーサーに約 2.9mm 掛かる
 
 # ---- 足（フィン）: 断面は Y-Z、左右の端に X 方向へ FIN_T の厚さ ----
 SLOPE = math.tan(math.radians(19.2))   # 机面の傾き（バンパーケースの足と同じ）
 FIN_T = 5.25               # フィンの厚さ（X）
 TOP_BAND = 2.0             # 一体型のとき: プレートの下に付ける梁の厚さ（フィンの上の梁）
 SEPARATE_FEET = True       # 足を別パーツにする
-ATTACH = 'snap'            # 足の取り付け方: 'snap' = ダボ + スナップ（下から押し込む） / 'dovetail' = あり溝（横から差し込む）
+ATTACH = 'dovetail'        # 足の取り付け方: 'dovetail' = あり溝（横から差し込む） / 'snap' = ダボ + スナップ（下から押し込む。試作。固定が弱い）
 # ---- ATTACH = 'snap' ----
 FOOT_X0 = 1.2              # 足の外側の面と、プレートの端とのすき間（プレートの穴を外側から閉じておくため）
 TAB_Y = [40.0, 64.0]       # ダボ（足の上の四角い出っぱり。位置決め）の位置（Y）
@@ -316,6 +318,9 @@ def build():
     for h in holes:
         m = m - M.Manifold.cylinder(T + 2, SCREW_D / 2, SCREW_D / 2, 48).translate((h[0], h[1], -1))
         m = m - M.Manifold.cylinder(CB_H + 1, CB_D / 2, CB_D / 2, 48).translate((h[0], h[1], -1))
+        if CB_CHAMFER:   # 天井: 直径 CB_D からネジ穴の直径まで 45° で絞る
+            hc = (CB_D - SCREW_D) / 2
+            m = m - M.Manifold.cylinder(hc + 0.01, CB_D / 2, SCREW_D / 2 - 0.01, 48).translate((h[0], h[1], CB_H - 0.005))
     L = outline.bounds[2]
     if SEPARATE_FEET and RAIL_H > 0:
         m = m + rails(L)
