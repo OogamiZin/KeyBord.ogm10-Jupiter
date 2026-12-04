@@ -220,7 +220,7 @@ const vial_combo_entry_t PROGMEM default_combo_entries[] = {
 // マクロの初期設定。EEPROM の初期化時・設定ツールの「初期状態に戻す」で使う。形式は Vial のマクロ（マクロ同士は 0x00 で区切る）
 //   M0: キーボードの紹介文を入力する（190 バイト。最後に Enter は押さない）
 //     {LNG2}Hi! I'm typing this on ogm10-Jupiter: a 43-key Choc V2 keyboard with 2 rotary knobs and a 3-port USB hub, powered by RP2040 + QMK/Vial. https://github.com/OogamiZin/KeyBord.ogm10-Jupiter
-//   0x01 0x01 <kc> = キーを1回押す（0x91 = 英数）、文字はそのまま入力
+//   0x01 0x01 <kc> = キーを1回押す（0x91 英数 / 0x28 Enter / 0x50 ← / 0x52 ↑ / 0x4F →）、文字はそのまま入力
 const uint8_t PROGMEM default_macro_buffer[] = {
     0x01, 0x01, 0x91,   // 英数（Mac で日本語入力をオフ）
     'H', 'i', '!', ' ', 'I', '\'', 'm', ' ', 't', 'y', 'p', 'i', 'n', 'g', ' ', 't',
@@ -235,7 +235,23 @@ const uint8_t PROGMEM default_macro_buffer[] = {
     'g', 'i', 't', 'h', 'u', 'b', '.', 'c', 'o', 'm', '/', 'O', 'o', 'g', 'a', 'm',
     'i', 'Z', 'i', 'n', '/', 'K', 'e', 'y', 'B', 'o', 'r', 'd', '.', 'o', 'g', 'm',
     '1', '0', '-', 'J', 'u', 'p', 'i', 't', 'e', 'r',
-    0x00,   // M0 の終わり（M1 以降は空）
+    0x00,   // M0 の終わり
+    // M1: 英数に切り替えて SQL のひな形を入力し、From の行末（テーブル名の位置）にカーソルを置く
+    //   {LNG2}Select *{ENTER}From {ENTER}Where 1 = 1{ENTER}Order by 1{ENTER};{LEFT}{UP}x3{RIGHT}x5
+    0x01, 0x01, 0x91,   // 英数
+    'S', 'e', 'l', 'e', 'c', 't', ' ', '*',
+    0x01, 0x01, 0x28,   // Enter
+    'F', 'r', 'o', 'm', ' ',
+    0x01, 0x01, 0x28,   // Enter
+    'W', 'h', 'e', 'r', 'e', ' ', '1', ' ', '=', ' ', '1',
+    0x01, 0x01, 0x28,   // Enter
+    'O', 'r', 'd', 'e', 'r', ' ', 'b', 'y', ' ', '1',
+    0x01, 0x01, 0x28,   // Enter
+    ';',
+    0x01, 0x01, 0x50,   // ←
+    0x01, 0x01, 0x52, 0x01, 0x01, 0x52, 0x01, 0x01, 0x52,   // ↑ x3
+    0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f,   // → x5
+    0x00,   // M1 の終わり（M2 以降は空）
 };
 
 // Key Override definitions
