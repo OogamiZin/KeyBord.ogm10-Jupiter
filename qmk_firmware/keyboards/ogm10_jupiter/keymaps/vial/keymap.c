@@ -217,21 +217,24 @@ const vial_combo_entry_t PROGMEM default_combo_entries[] = {
 #endif
 
 // Macro buffer
+// マクロの初期設定。EEPROM の初期化時・設定ツールの「初期状態に戻す」で使う。形式は Vial のマクロ（マクロ同士は 0x00 で区切る）
+//   M0: キーボードの紹介文を入力する（190 バイト。最後に Enter は押さない）
+//     {LNG2}Hi! I'm typing this on ogm10-Jupiter: a 43-key Choc V2 keyboard with 2 rotary knobs and a 3-port USB hub, powered by RP2040 + QMK/Vial. https://github.com/OogamiZin/KeyBord.ogm10-Jupiter
+//   0x01 0x01 <kc> = キーを1回押す（0x91 = 英数）、文字はそのまま入力
 const uint8_t PROGMEM default_macro_buffer[] = {
-    // M0: 英数に切り替えて SQL のひな形を入力し、From の行末へ戻る（68 バイト）
-    //   {LNG2}Select *{ENTER}From {ENTER}Where 1=1{ENTER}Order by 1{ENTER}{LEFT}x5{UP}x2
-    // 0x01 0x01 <kc> = キーを1回押す（kc: 0x91 英数 / 0x28 Enter / 0x50 ← / 0x52 ↑）、文字はそのまま入力
-    0x01, 0x01, 0x91,   // 英数
-    'S', 'e', 'l', 'e', 'c', 't', ' ', '*',
-    0x01, 0x01, 0x28,   // Enter
-    'F', 'r', 'o', 'm', ' ',
-    0x01, 0x01, 0x28,   // Enter
-    'W', 'h', 'e', 'r', 'e', ' ', '1', '=', '1',
-    0x01, 0x01, 0x28,   // Enter
-    'O', 'r', 'd', 'e', 'r', ' ', 'b', 'y', ' ', '1',
-    0x01, 0x01, 0x28,   // Enter
-    0x01, 0x01, 0x50, 0x01, 0x01, 0x50, 0x01, 0x01, 0x50, 0x01, 0x01, 0x50, 0x01, 0x01, 0x50,   // ← x5
-    0x01, 0x01, 0x52, 0x01, 0x01, 0x52,   // ↑ x2
+    0x01, 0x01, 0x91,   // 英数（Mac で日本語入力をオフ）
+    'H', 'i', '!', ' ', 'I', '\'', 'm', ' ', 't', 'y', 'p', 'i', 'n', 'g', ' ', 't',
+    'h', 'i', 's', ' ', 'o', 'n', ' ', 'o', 'g', 'm', '1', '0', '-', 'J', 'u', 'p',
+    'i', 't', 'e', 'r', ':', ' ', 'a', ' ', '4', '3', '-', 'k', 'e', 'y', ' ', 'C',
+    'h', 'o', 'c', ' ', 'V', '2', ' ', 'k', 'e', 'y', 'b', 'o', 'a', 'r', 'd', ' ',
+    'w', 'i', 't', 'h', ' ', '2', ' ', 'r', 'o', 't', 'a', 'r', 'y', ' ', 'k', 'n',
+    'o', 'b', 's', ' ', 'a', 'n', 'd', ' ', 'a', ' ', '3', '-', 'p', 'o', 'r', 't',
+    ' ', 'U', 'S', 'B', ' ', 'h', 'u', 'b', ',', ' ', 'p', 'o', 'w', 'e', 'r', 'e',
+    'd', ' ', 'b', 'y', ' ', 'R', 'P', '2', '0', '4', '0', ' ', '+', ' ', 'Q', 'M',
+    'K', '/', 'V', 'i', 'a', 'l', '.', ' ', 'h', 't', 't', 'p', 's', ':', '/', '/',
+    'g', 'i', 't', 'h', 'u', 'b', '.', 'c', 'o', 'm', '/', 'O', 'o', 'g', 'a', 'm',
+    'i', 'Z', 'i', 'n', '/', 'K', 'e', 'y', 'B', 'o', 'r', 'd', '.', 'o', 'g', 'm',
+    '1', '0', '-', 'J', 'u', 'p', 'i', 't', 'e', 'r',
     0x00,   // M0 の終わり（M1 以降は空）
 };
 
@@ -277,24 +280,13 @@ const vial_key_override_entry_t default_key_override_entries[] = {
 };
 #endif
 
-// マクロの初期設定（EEPROM の初期化時に書き込む。マクロだけのリセットでは空のまま）
-// 形式は Vial のマクロ（設定ツール・Vial が書き込むのと同じバイト列）。マクロ同士は 0x00 で区切る。
-//   M0: {LNG2}Select *{ENTER}From {ENTER}Where 1 = 1{ENTER}Order by 1{ENTER};{LEFT}{UP*3}{RIGHT*5}
-static const uint8_t default_macros[] = {
-    // M0
-    0x01, 0x01, 0x91, 0x53, 0x65, 0x6c, 0x65, 0x63, 0x74, 0x20, 0x2a, 0x01, 0x01, 0x28, 0x46, 0x72,
-    0x6f, 0x6d, 0x20, 0x01, 0x01, 0x28, 0x57, 0x68, 0x65, 0x72, 0x65, 0x20, 0x31, 0x20, 0x3d, 0x20,
-    0x31, 0x01, 0x01, 0x28, 0x4f, 0x72, 0x64, 0x65, 0x72, 0x20, 0x62, 0x79, 0x20, 0x31, 0x01, 0x01,
-    0x28, 0x3b, 0x01, 0x01, 0x50, 0x01, 0x01, 0x52, 0x01, 0x01, 0x52, 0x01, 0x01, 0x52, 0x01, 0x01,
-    0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x00,
-};
-
 // EEPROM が初期化されたときに、マクロの初期設定を書き込む。
 // （LTO を使っているため -Wl,-wrap では dynamic_keymap_macro_reset を差し替えられない。初期化のフックで書く）
 static bool jup_macro_defaults_pending = false;
 static void jup_write_default_macros(void) {
-    if (sizeof(default_macros) <= dynamic_keymap_macro_get_buffer_size()) {
-        dynamic_keymap_macro_set_buffer(0, sizeof(default_macros), (uint8_t *)default_macros);
+    // マクロの初期設定は default_macro_buffer（上）
+    if (sizeof(default_macro_buffer) <= dynamic_keymap_macro_get_buffer_size()) {
+        dynamic_keymap_macro_set_buffer(0, sizeof(default_macro_buffer), (uint8_t *)default_macro_buffer);
     }
 }
 // EEPROM 全体の初期化（VIA の初期化でマクロが空になったあとに呼ばれる）
