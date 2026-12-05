@@ -36,7 +36,7 @@ enum custom_keycodes {
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [0] = LAYOUT(
-           LAYER_STATUS,            KC_Q,            KC_W,            KC_E,
+         (QK_LCTL|KC_D),            KC_Q,            KC_W,            KC_E,
                    KC_R,            KC_T,            KC_Y,            KC_U,
                    KC_I,            KC_O,            KC_P,   KC_AUDIO_MUTE,
                  KC_TAB,            KC_A,            KC_S,            KC_D,
@@ -50,7 +50,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                KC_RIGHT
     ),
     [1] = LAYOUT(
-           LAYER_STATUS,           KC_F1,           KC_F2,           KC_F3,
+         KC_TRANSPARENT,           KC_F1,           KC_F2,           KC_F3,
                   KC_F4,           KC_F5,           KC_F7,           KC_F8,
                   KC_F9,          KC_F10,          KC_F11,  KC_TRANSPARENT,
               KC_ESCAPE,            KC_1,            KC_2,            KC_3,
@@ -64,7 +64,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                KC_RIGHT
     ),
     [2] = LAYOUT(
-           LAYER_STATUS,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
+         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
          KC_TRANSPARENT,  KC_TRANSPARENT,           KC_F6,  KC_TRANSPARENT,
               KC_INSERT,  KC_TRANSPARENT,          KC_F12,  KC_TRANSPARENT,
                KC_GRAVE,  KC_TRANSPARENT,      QK_MACRO_1,  KC_TRANSPARENT,
@@ -78,7 +78,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                  KC_END
     ),
     [3] = LAYOUT(
-           LAYER_STATUS,            KC_Q,            KC_W,            KC_E,
+                 KC_F11,            KC_Q,            KC_W,            KC_E,
                    KC_R,            KC_T,            KC_Y,            KC_U,
                    KC_I,            KC_O,            KC_P,   KC_AUDIO_MUTE,
                  KC_TAB,            KC_A,            KC_S,            KC_D,
@@ -92,7 +92,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                KC_RIGHT
     ),
     [4] = LAYOUT(
-           LAYER_STATUS,           KC_F1,           KC_F2,           KC_F3,
+         KC_TRANSPARENT,           KC_F1,           KC_F2,           KC_F3,
                   KC_F4,           KC_F5,           KC_F7,           KC_F8,
                   KC_F9,          KC_F10,          KC_F11,  KC_TRANSPARENT,
               KC_ESCAPE,            KC_1,            KC_2,            KC_3,
@@ -106,7 +106,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                KC_RIGHT
     ),
     [5] = LAYOUT(
-           LAYER_STATUS,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
+         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
          KC_TRANSPARENT,  KC_TRANSPARENT,           KC_F6,  KC_TRANSPARENT,
               KC_INSERT,  KC_TRANSPARENT,          KC_F12,  KC_TRANSPARENT,
                KC_GRAVE,  KC_TRANSPARENT,      QK_MACRO_1,  KC_TRANSPARENT,
@@ -120,18 +120,18 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                  KC_END
     ),
     [6] = LAYOUT(
-           LAYER_STATUS,      QK_MACRO_0,      QK_MACRO_1,      QK_MACRO_2,
+         KC_TRANSPARENT,      QK_MACRO_0,      QK_MACRO_1,      QK_MACRO_2,
              QK_MACRO_3,      QK_MACRO_4,      QK_MACRO_5,      QK_MACRO_6,
              QK_MACRO_7,      QK_MACRO_8,      QK_MACRO_9,  KC_TRANSPARENT,
          KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
          KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
-         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,   QK_BOOTLOADER,
+         KC_TRANSPARENT,         DM_PLY1,         DM_PLY2,   QK_BOOTLOADER,
          KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
-             LAYER_INFO,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,
+             LAYER_INFO,  KC_TRANSPARENT,  KC_TRANSPARENT,         DM_REC1,
+                DM_REC2,      KC_PAGE_UP,           TG(7),  KC_TRANSPARENT,
          KC_TRANSPARENT,  KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,
-         KC_TRANSPARENT,  KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,
-         KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,  KC_TRANSPARENT,
-         KC_TRANSPARENT
+         KC_TRANSPARENT,           TG(7),         KC_HOME,    KC_PAGE_DOWN,
+                 KC_END
     ),
     [7] = LAYOUT(
          KC_TRANSPARENT,           KC_NO,           KC_NO,           KC_NO,
@@ -376,7 +376,7 @@ void __wrap_dynamic_keymap_reset(void) {
 
 
 /* USER CODE BEGIN */
-// 左エンコーダーのプッシュ（マトリクス [0,0]）はキーマップで KC_AUDIO_MUTE を割り当てています
+// 左エンコーダーのプッシュ（マトリクス [0,0]）: Win 基本は Ctrl+D、Mac 基本は F11（デスクトップを表示）。ほかのレイヤーは透過
 // （ogm9-Izanami の GP29 ダイレクトピン処理は不要なので削除）
 
 // ---- Dynamic Macro トリガー（キーの割り当てではなく、物理的なキー位置で判定）----
