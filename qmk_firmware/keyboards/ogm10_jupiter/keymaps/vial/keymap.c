@@ -36,7 +36,7 @@ enum custom_keycodes {
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [0] = LAYOUT(
-         (QK_LCTL|KC_D),            KC_Q,            KC_W,            KC_E,
+         (QK_LGUI|KC_D),            KC_Q,            KC_W,            KC_E,
                    KC_R,            KC_T,            KC_Y,            KC_U,
                    KC_I,            KC_O,            KC_P,   KC_AUDIO_MUTE,
                  KC_TAB,            KC_A,            KC_S,            KC_D,
@@ -376,7 +376,7 @@ void __wrap_dynamic_keymap_reset(void) {
 
 
 /* USER CODE BEGIN */
-// 左エンコーダーのプッシュ（マトリクス [0,0]）: Win 基本は Ctrl+D、Mac 基本は F11（デスクトップを表示）。ほかのレイヤーは透過
+// 左エンコーダーのプッシュ（マトリクス [0,0]）: Win 基本は Win+D、Mac 基本は F11（デスクトップを表示）。ほかのレイヤーは透過
 // （ogm9-Izanami の GP29 ダイレクトピン処理は不要なので削除）
 
 // ---- Dynamic Macro トリガー（キーの割り当てではなく、物理的なキー位置で判定）----
@@ -450,8 +450,34 @@ static bool mac_cmd_tab_process(uint16_t keycode, keyrecord_t *record) {
 // デフォルトレイヤーにいるとき: 長押ししながら Q,W,E,R,T,Y,U,P の位置 -> レイヤー 1,2,3,4,5,6,7,0 に固定
 // 固定中（デフォルトレイヤー以外）: 長押ししながら どのキーを押しても デフォルトレイヤーに戻す
 // （キーの割り当てではなく物理的なキー位置で判定。長押し中に押したキーは PC に送らない）
-static bool layer_key_held = false;
-static bool layer_key_used = false;
+// 左ノブ押し込みに LAYER_STATUS 以外のキー（Win+D、F11 など）を割り当てたレイヤーでも同じように固定できる。
+// そのときの割り当てたキーは、押している間に別のキーを押さなかった場合だけ、離したときに送る。
+static bool     layer_key_held = false;
+static bool     layer_key_used = false;
+static uint16_t layer_key_kc   = KC_NO;   // 左ノブ押し込みに割り当てたキー（LAYER_STATUS 以外のとき）。離したときに送る
+
+// 左ノブ押し込みに割り当てたキーのうち、離したときにまとめて送れるもの（ふつうのキーと、修飾キーとの組み合わせ）
+static bool layer_key_tappable(uint16_t keycode) {
+    return keycode != KC_NO && keycode != KC_TRANSPARENT && keycode <= QK_MODS_MAX;
+}
+
+// 左ノブ押し込み（物理位置 [0,0]）に LAYER_STATUS 以外のキーを割り当てているときの処理。true を返したら処理済み
+static bool layer_key_alt_process(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.key.row != 0 || record->event.key.col != 0) return false;
+    if (record->event.pressed) {
+        if (keycode == LAYER_STATUS || !layer_key_tappable(keycode)) return false;
+        layer_key_held = true;
+        layer_key_used = false;
+        layer_key_kc   = keycode;
+        return true;
+    }
+    if (layer_key_kc == KC_NO) return false;
+    uint16_t kc    = layer_key_kc;
+    layer_key_kc   = KC_NO;
+    layer_key_held = false;
+    if (!layer_key_used) tap_code16(kc);
+    return true;
+}
 
 static int8_t layer_lock_target(keypos_t key) {
     if (key.row != 0) return -1;
@@ -593,6 +619,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         open_config_tool();
         return false;
     }
+    if (layer_key_alt_process(keycode, record)) return false;
     if (layer_key_combo_process(keycode, record)) return false;
 
     // マクロ再生中: Alt/Cmd を押したまま Tab が押されたら覚えておく（待つのは post_process_record_user）
