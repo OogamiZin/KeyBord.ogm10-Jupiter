@@ -19,9 +19,9 @@ DEPTH = 76.2
 # ---- プレート ----
 T = 3.0                    # 厚さ（上面 = スペーサーの座面。元の FR-4 は 1.6mm）
 SCREW_D = 2.4              # M2 ネジ穴
-CB_D, CB_H = 4.4, 1.6      # 下からの座ぐり（M2x4 の頭を沈める）: 直径, 深さ
+CB_D, CB_H = 4.4, 1.0      # 下からの座ぐり（M2x4 の頭を沈める）: 直径, まっすぐな部分の深さ
 CB_CHAMFER = True          # 座ぐりの天井を 45° の斜面にする（底面を下にして刷るとき、天井が水平の張り出しにならないように）。
-                           # ネジの頭は斜面の途中（直径 3.8mm の所）で止まり、スペーサーに約 2.9mm 掛かる
+                           # 斜面は深さ 1.0〜2.0mm。ネジの頭は斜面の途中（直径 3.8mm の所、深さ 1.3mm）で止まり、スペーサーに約 2.3mm 掛かる
 
 # ---- 足（フィン）: 断面は Y-Z、左右の端に X 方向へ FIN_T の厚さ ----
 SLOPE = math.tan(math.radians(19.2))   # 机面の傾き（バンパーケースの足と同じ）
@@ -44,10 +44,14 @@ RAIL_H = 0.0               # プレートの下のレール（足を差し込む
                            # （下面がほぼ平らになり、底面を下にして刷れる）
 RAIL_STOP = 1.6            # レールの奥の止め壁の厚さ（足はここで止まる）
 FIN_STRUT = 2.0            # 足の上の梁の厚さ
-DT_Y = [16.0, 38.0, 60.0]  # あり（足の上の出っぱり）の位置（Y）
-DT_W0, DT_H = 5.0, 1.4     # ありの根元の幅 / 高さ（45° で上へ広がる）
-FIT = 0.15                 # あり溝とありのすき間（片側）
-DETENT = True              # 抜け止めの小さな突起（足）とくぼみ（レール）
+DT_W0 = 2.5                # ありの根元の幅（Y）
+DT_SPANS = [(c - DT_W0 / 2, c + DT_W0 / 2) for c in (16.0, 30.67, 45.33, 60.0)]  # あり（足の上の出っぱり）の根元の範囲（Y）。4 本
+                           # 以前の形: DT_W0 = 5.0、中心 16 / 38 / 60 の 3 本、DT_ANGLE = 45
+DT_H = 1.4                 # ありの高さ
+DT_ANGLE = 60.0            # ありの斜面の角度（水平から）。60° だと、底面を下にして刷るときの溝の斜面の張り出しが 30° で済み、
+                           # 溝の天井のブリッジも約 4.6mm と短い（サポートなしで刷れる）
+FIT = 0.10                 # あり溝とありのすき間（片側）
+DETENT = False             # 抜け止めの小さな突起（足）とくぼみ（溝）。True で付ける
 DET_R, DET_H = 0.8, 0.25   # 突起の球の半径 / 出っぱり
 SOLE_W = 5.0               # 底の梁の厚さ（垂直方向）
 ARCH_W = 3.4               # アーチの太さ
@@ -82,6 +86,16 @@ COLLAR_WALL = 1.0          # 筒の厚さ
 COLLAR_H = 2.0             # 筒の高さ（まわりに部品がないとき）。スペーサーは 3mm
 COLLAR_OBS_H = [('SW', 1.9)]   # 筒の高さを決めるときの部品の高さ（ソケットは本体ごと 1.9mm）。ほかは OBS_H と同じ
 MID_FINS = []              # 一体型（SEPARATE_FEET = False）のとき、真ん中にもフィンを足す X 位置（中心）。例: [114.6]
+# ---- 底面の彫り込み（ボトムプレートの裏のシルクを踏襲）: 文字とロゴを下面から彫る ----
+# 底面から見て正しく読めるよう、上から見た座標では左右反転して彫る
+ENGRAVE = True
+ENGRAVE_DEPTH = 0.6        # 彫りの深さ（3 層ぶん）
+TEXT_H = 3.0               # 文字の高さ（大文字の高さ。元のシルクは約 1.5mm）
+TEXT_Y = 73.4              # 文字の中心の Y（奥の端から 1.2mm。USB-C の切り欠きの底をふさぐ板（厚さ 1.5mm）に掛かる）
+TEXTS = [('From PC', 33.9), ('USB2.0', 148.2), ('USB2.0', 167.3), ('USB2.0', 186.3)]   # 文字と中心の X（各切り欠きの中心）
+LOGO_PNG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ogm10-Jupiter-logo.png')   # 黒い部分を彫る
+LOGO_W = 74.0              # ロゴの幅（元のシルクは約 38mm）
+LOGO_C = (52.75, 32.6)     # ロゴの中心（底面から見て右寄り・下寄り）。座ぐりとは約 1.8mm 離れる（ネジ穴 2 つが文字の間に入る）
 
 def mm(x, y):
     return ((x - X0) * U, DEPTH - (y - Y_REAR) * U)
@@ -225,12 +239,18 @@ def collars(holes):
         info.append(round(top, 2))
     return m, info
 
-def dovetail(yc, grow=0.0):
-    """あり（足の上の出っぱり）の断面（Y-Z）。grow はすき間ぶん太らせる量（溝を作るとき）"""
-    w = DT_W0 / 2
-    p = sg.Polygon([(yc - w, TOP0 - 0.5), (yc + w, TOP0 - 0.5), (yc + w, TOP0), (yc + w + DT_H, TOP0 + DT_H),
-                    (yc - w - DT_H, TOP0 + DT_H), (yc - w, TOP0)])
+def dovetail(span, grow=0.0):
+    """あり（足の上の出っぱり）の断面（Y-Z）。span は根元の範囲 (y0, y1)。grow はすき間ぶん太らせる量（溝を作るとき）"""
+    y0, y1 = span
+    e = DT_H / math.tan(math.radians(DT_ANGLE))   # 上へ広がる量（片側）
+    p = sg.Polygon([(y0, TOP0 - 0.5), (y1, TOP0 - 0.5), (y1, TOP0), (y1 + e, TOP0 + DT_H),
+                    (y0 - e, TOP0 + DT_H), (y0, TOP0)])
     return p.buffer(grow, join_style=2) if grow else p
+
+def detent_y():
+    """抜け止めの突起の位置（Y）: 真ん中のありの中央"""
+    y0, y1 = DT_SPANS[len(DT_SPANS) // 2]
+    return (y0 + y1) / 2
 
 def rail_section():
     """プレートの下のレールの断面（Y-Z）。机面より上だけ"""
@@ -241,17 +261,17 @@ def foot():
     """足 1 個（左の端に取り付けた位置。右は同じものを右の端に付ける）"""
     if ATTACH == 'snap':
         return prism_yz(foot_snap_section(), FOOT_X0, FOOT_X0 + FIN_T)
-    sec = fin_section().union(so.unary_union([dovetail(y) for y in DT_Y]).difference(sg.box(-50, -100, 200, TOP0 - 0.4)))
+    sec = fin_section().union(so.unary_union([dovetail(sp) for sp in DT_SPANS]).difference(sg.box(-50, -100, 200, TOP0 - 0.4)))
     f = prism_yz(sec.buffer(0), 0, FIN_T)
     if DETENT:   # 真ん中のありの上面、厚さの中央に小さな突起
-        yc = DT_Y[len(DT_Y) // 2]
+        yc = detent_y()
         f = f + (M.Manifold.sphere(DET_R, 32).translate((FIN_T / 2, yc, TOP0 + DT_H + DET_H - DET_R)) ^
                  M.Manifold.cube((4, 4, DET_R)).translate((FIN_T / 2 - 2, yc - 2, TOP0 + DT_H - 0.01)))
     return f
 
 def rails(L):
     """左右の端のレール（あり溝つき）。足は外側の端から差し込み、奥の止め壁で止まる"""
-    sec = rail_section(); groove = so.unary_union([dovetail(y, FIT) for y in DT_Y])
+    sec = rail_section(); groove = so.unary_union([dovetail(sp, FIT) for sp in DT_SPANS])
     out = None
     for side in (0, 1):
         x0, x1 = (0.0, FIN_T + FIT + RAIL_STOP) if side == 0 else (L - FIN_T - FIT - RAIL_STOP, L)
@@ -259,7 +279,7 @@ def rails(L):
         g0, g1 = (-1.0, FIN_T + FIT) if side == 0 else (L - FIN_T - FIT, L + 1)
         r = r - prism_yz(groove, g0, g1)
         if DETENT:
-            yc = DT_Y[len(DT_Y) // 2]; xc = FIN_T / 2 if side == 0 else L - FIN_T / 2
+            yc = detent_y(); xc = FIN_T / 2 if side == 0 else L - FIN_T / 2
             r = r - M.Manifold.sphere(DET_R + 0.1, 32).translate((xc, yc, TOP0 + DT_H + FIT + DET_H - DET_R))
         out = r if out is None else out + r
     return out
@@ -293,13 +313,55 @@ def snap_cuts(L):
 
 def grooves(L):
     """レールなしのとき: プレートの下面に直接彫る、左右の端のあり溝（外側の端から開き、FIN_T の奥で止まる）"""
-    groove = so.unary_union([dovetail(y, FIT) for y in DT_Y])
+    groove = so.unary_union([dovetail(sp, FIT) for sp in DT_SPANS])
     out = prism_yz(groove, -1.0, FIN_T + FIT) + prism_yz(groove, L - FIN_T - FIT, L + 1)
     if DETENT:
-        yc = DT_Y[len(DT_Y) // 2]
+        yc = detent_y()
         for xc in (FIN_T / 2, L - FIN_T / 2):
             out = out + M.Manifold.sphere(DET_R + 0.1, 32).translate((xc, yc, TOP0 + DT_H + FIT + DET_H - DET_R))
     return out
+
+def _xor_polys(rings):
+    """輪郭の集まりを偶奇規則で 1 つの形にする（文字の穴などを抜く）"""
+    out = sg.Polygon()
+    for r in rings:
+        if len(r) >= 3:
+            p = sg.Polygon(r).buffer(0)
+            if not p.is_empty: out = out.symmetric_difference(p)
+    return out
+
+def text_shape(text, cx, cy, h):
+    """文字の形（底面から見て読める向き = 上から見て左右反転）。中心 (cx, cy)、大文字の高さ h"""
+    from matplotlib.textpath import TextPath
+    from matplotlib.font_manager import FontProperties
+    fp = FontProperties(family='DejaVu Sans', weight='bold')
+    cap = TextPath((0, 0), 'H', size=100, prop=fp).get_extents().height
+    tp = TextPath((0, 0), text, size=100 * h / cap, prop=fp)
+    shp = _xor_polys([np.asarray(r) for r in tp.to_polygons()])
+    x0, y0, x1, y1 = shp.bounds
+    import shapely.affinity as sa
+    shp = sa.translate(shp, cx - (x0 + x1) / 2, cy - (y0 + y1) / 2)
+    return sa.scale(shp, -1, 1, origin=(cx, cy))
+
+def logo_shape():
+    """ロゴの黒い部分の形（底面から見て正しい向き = 上から見て左右反転）"""
+    from PIL import Image
+    from skimage import measure
+    import shapely.affinity as sa
+    a = np.array(Image.open(LOGO_PNG).convert('L')) < 128
+    a = np.pad(a, 2)
+    rings = [np.c_[c[:, 1], -c[:, 0]] for c in measure.find_contours(a.astype(float), 0.5)]
+    shp = _xor_polys(rings).simplify(0.4)
+    x0, y0, x1, y1 = shp.bounds
+    k = LOGO_W / (x1 - x0)
+    shp = sa.scale(sa.translate(shp, -(x0 + x1) / 2, -(y0 + y1) / 2), -k, k, origin=(0, 0))
+    return sa.translate(shp, *LOGO_C)
+
+def engrave_shapes():
+    parts = [text_shape(t, x, TEXT_Y, TEXT_H) for t, x in TEXTS]
+    if LOGO_PNG and os.path.exists(LOGO_PNG):
+        parts.append(logo_shape())
+    return so.unary_union(parts)
 
 def build():
     outline, holes = plate_data()
@@ -321,6 +383,8 @@ def build():
         if CB_CHAMFER:   # 天井: 直径 CB_D からネジ穴の直径まで 45° で絞る
             hc = (CB_D - SCREW_D) / 2
             m = m - M.Manifold.cylinder(hc + 0.01, CB_D / 2, SCREW_D / 2 - 0.01, 48).translate((h[0], h[1], CB_H - 0.005))
+    if ENGRAVE:
+        m = m - ext(engrave_shapes(), -1.0, ENGRAVE_DEPTH)
     L = outline.bounds[2]
     if SEPARATE_FEET and RAIL_H > 0:
         m = m + rails(L)
