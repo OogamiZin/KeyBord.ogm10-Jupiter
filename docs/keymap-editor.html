@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ogm10-Jupiter 初期キー配置エディタ</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #1c2330; --sub: #5d6878; --line: #d8dde5;
+  --accent: #2f6fde; --accent-ink: #ffffff; --warn: #b3261e; --warn-bg: #fdecea;
+  --ok: #1d7a46; --chip: #e9eef8; --chip-key: #fff3d6; --dirty: #d98200;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK JP", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --panel: #1d2128; --ink: #e6e9ee; --sub: #9aa4b2; --line: #333a45;
+    --accent: #5b93f5; --accent-ink: #0d1117; --warn: #ff8a80; --warn-bg: #3a1f1d;
+    --ok: #6fd29a; --chip: #283248; --chip-key: #46391a; --dirty: #f0b04a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+header { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0; font-weight: 650; }
+h1 small { font-weight: 400; color: var(--sub); margin-left: 6px; }
+h2 { font-size: 14px; margin: 0; }
+.hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.conn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+input[type=text], input[type=number] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+textarea { display: block; width: 100%; min-height: 220px; resize: vertical; font: 14px/1.5 var(--mono); tab-size: 4; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre; overflow: auto; }
+textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { color: var(--sub); font-size: 12px; margin: 6px 0 0; }
+#hdrStatus { font-size: 13px; }
+#hdrStatus.ok { color: var(--ok); } #hdrStatus.ng { color: var(--warn); }
+#dirtyMark { color: var(--dirty); font-weight: 700; }
+#srcName { color: var(--sub); font-size: 12px; font-family: var(--mono); }
+#modes { display: flex; gap: 4px; }
+#modes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+#globalErrors { margin: 12px 16px 0; padding: 8px 12px 8px 28px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
+main { padding: 12px 16px 40px; }
+.wrap { max-width: 1068px; margin: 0 auto; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.row .grow { flex: 1; }
+/* レイヤータブ */
+#layerTabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.lchip { min-width: 34px; padding: 3px 8px; font-family: var(--mono); }
+.lchip.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+/* 盤面（docs/index.html と同じ見た目） */
+.board { position: relative; width: 100%; container-type: inline-size; }
+.k { position: absolute; padding: .28cqw; cursor: pointer; }
+.k .t { position: absolute; top: .45cqw; left: .7cqw; font-size: 1.3cqw; font-weight: 650; line-height: 1; color: var(--accent); }
+.k > div { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1cqw; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: .7cqw; text-align: center; line-height: 1.15; }
+.k .m { font-size: 1.6cqw; font-weight: 650; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; font-family: var(--mono); }
+.k .m.long { font-size: 1.15cqw; }
+.k .s { font-size: 1.05cqw; color: var(--sub); white-space: nowrap; }
+.k.none > div { background: transparent; border-style: dashed; }
+.k.sel > div { outline: .32cqw solid var(--accent); outline-offset: -.1cqw; }
+.k > div.knob { border-radius: 45% / 35%; gap: 0; padding: 0 .15cqw; }
+.k .kn { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 1.05cqw; font-weight: 650; line-height: 1.35; font-family: var(--mono); cursor: pointer; padding: 0 .2cqw; border-radius: .4cqw; }
+.k .kn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.k .kn.on { color: var(--accent); text-decoration: underline; text-underline-offset: .15cqw; }
+/* キー編集パネル */
+#kedit { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+#keyInput { flex: 1; min-width: 220px; font-family: var(--mono); }
+#layerText { min-height: 150px; margin-top: 8px; }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 600; }
+table { border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+td, th { border: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: top; }
+td code, p code { font-family: var(--mono); background: var(--chip); padding: 0 4px; border-radius: 4px; }
+/* マクロ */
+#macroMain { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; }
+#macroList { display: flex; flex-direction: column; gap: 4px; }
+.item { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 6px; text-align: left; padding: 6px 8px; }
+.item.sel { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.item .id { font-family: var(--mono); font-weight: 600; }
+.item .pv { color: var(--sub); font-family: var(--mono); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.item .sz { color: var(--sub); font-size: 11px; white-space: nowrap; }
+.item.err .sz { color: var(--warn); font-weight: 600; }
+#macroEditor { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+#macroErrors, #errors { margin: 8px 0 0; padding: 0; list-style: none; }
+#macroErrors li { color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 4px 8px; margin-bottom: 4px; }
+/* 拡張 */
+.xtab { padding: 5px 12px; }
+.xtab.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+#extList { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin-top: 10px; }
+.xcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.xhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.xhead strong { font-family: var(--mono); }
+.xslots { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.fld { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--sub); }
+.fld input { width: 118px; font-family: var(--mono); font-size: 13px; }
+.fld input[type=number] { width: 84px; }
+.xarrow { align-self: center; color: var(--sub); font-size: 16px; padding-bottom: 4px; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  #macroMain { grid-template-columns: 1fr; }
+  #macroList { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .item { grid-template-columns: auto auto; min-width: 92px; }
+  .item .pv { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>ogm10-Jupiter 初期キー配置エディタ<small>ファームウェアの初期値（keymap.c）を編集します。キーボードには接続しません</small></h1>
+    <div class="conn">
+      <span id="dirtyMark" hidden>● 未保存の変更</span>
+      <span id="hdrStatus"></span>
+    </div>
+  </div>
+  <div class="hrow">
+    <nav id="modes">
+      <button id="tabKeys" class="on">キー配置</button>
+      <button id="tabMacro">マクロ</button>
+      <button id="tabExt">拡張</button>
+    </nav>
+    <div class="conn">
+      <span id="srcName"></span>
+      <button id="btnOpen" type="button">keymap.c を開く</button>
+      <input type="file" id="fileInput" accept=".c,.txt,text/plain" hidden>
+      <button id="btnSnapshot" title="このページに内蔵した、リポジトリの現在の keymap.c に戻します">内蔵スナップショットに戻す</button>
+      <button id="btnValidate">検証</button>
+      <button id="btnDownload" class="primary" title="編集内容を反映した keymap.c をダウンロードします">keymap.c をダウンロード</button>
+    </div>
+  </div>
+  <p class="hint" style="margin:0">使い方は、接続して設定する<a href="index.html">設定ツール</a>とは別物です。ここではファームウェアに焼き込まれる初期値そのものを編集し、新しい <code>keymap.c</code> を作ります。ファイルはドラッグ＆ドロップでも開けます。データ部分（キー配置・エンコーダー・タップダンス・コンボ・キーオーバーライド・マクロ初期値）だけを差し替え、それ以外のコードやコメントは元のファイルのまま保持します。</p>
+</header>
+
+<ul id="globalErrors" hidden></ul>
+
+<main>
+<section id="secKeys">
+  <div class="wrap">
+    <div id="layerTabs"></div>
+    <div id="board" class="board"></div>
+    <div id="kedit">
+      <div class="row">
+        <strong id="selLabel">—</strong>
+        <input type="text" id="keyInput" list="keycodeList" autocomplete="off" spellcheck="false" placeholder="例: KC_A ／ (QK_LGUI|KC_D) ／ LT(2,KC_LEFT_BRACKET) ／ MO(1) ／ QK_MACRO_0">
+        <datalist id="keycodeList"></datalist>
+        <button id="btnApplyKey" class="primary">設定</button>
+        <label class="hint" style="white-space:nowrap"><input type="checkbox" id="advanceChk" checked> 設定したら次のキーへ進む</label>
+      </div>
+      <p class="hint">キーは QMK のソース表記のまま編集します。盤面の左上・右上のノブは、↺ 反時計回り・● 押し込み・↻ 時計回りの3つをまとめて表示しています（クリックでそれぞれ選べます）。盤面の数字は LAYOUT の引数の順番です。</p>
+      <details>
+        <summary>レイヤーをテキストで編集・レイヤー単位での入出力</summary>
+        <p class="hint">表示中のレイヤー全体を文字で編集できます。<code>keymap.c</code> の <code>[0] = LAYOUT( … )</code> をそのまま貼り付けても読み込めます。末尾の <code>ENC0:</code> / <code>ENC1:</code> 行がエンコーダーの割り当てです。</p>
+        <div class="row">
+          <button id="btnLayerShow">今の内容を表示</button>
+          <button id="btnLayerApply" class="primary">レイヤーに反映</button>
+          <span id="layerMsg" class="hint"></span>
+        </div>
+        <textarea id="layerText" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="secMacro" hidden>
+  <div class="wrap">
+    <div id="macroMain">
+      <aside id="macroList" aria-label="マクロ一覧"></aside>
+      <section id="macroEditor">
+        <div class="row">
+          <h2 id="macroTitle">M0</h2>
+          <span id="macroSize" class="hint"></span>
+          <span class="grow"></span>
+          <span id="macroTotal" class="hint"></span>
+        </div>
+        <textarea id="macroSrc" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ここに入力、または貼り付け。エディタ内の改行は送られません。Enter は {ENTER} と書きます。"></textarea>
+        <ul id="macroErrors"></ul>
+        <p class="hint">マクロの初期値（<code>default_macro_buffer</code>）を、設定ツールと同じ書き方で編集します。EEPROM の初期化時と、設定ツールの「初期状態に戻す」で使われます。</p>
+        <details>
+          <summary>書き方</summary>
+          <table>
+            <tr><th>書き方</th><th>動作</th></tr>
+            <tr><td>そのままの文字</td><td>その文字を入力します（半角英数字と記号のみ）。タブは Tab になります。</td></tr>
+            <tr><td>エディタ内の改行</td><td>見た目を整えるだけで、送られません。Enter を送るには <code>{ENTER}</code> と書きます。</td></tr>
+            <tr><td><code>{ENTER}</code> <code>{F5}</code></td><td>キーを1回押します。<code>KC_</code> を付けた名前も使えます。</td></tr>
+            <tr><td><code>{LCTL+C}</code> <code>{LCTL+LSFT+K}</code></td><td>修飾キーとの組み合わせを押します。</td></tr>
+            <tr><td><code>{TAB*3}</code></td><td>同じ操作を繰り返します。</td></tr>
+            <tr><td><code>{+LSFT}</code> … <code>{-LSFT}</code></td><td>キーを押したままにし、あとで離します。</td></tr>
+            <tr><td><code>{WAIT:200}</code></td><td>200ミリ秒待ちます（最大 65024）。</td></tr>
+            <tr><td><code>{{</code> <code>}}</code></td><td>波かっこ自体を文字として入力します。</td></tr>
+          </table>
+          <p class="hint">修飾キー名: LCTL LSFT LALT LGUI / RCTL RSFT RALT RGUI（CTRL SHIFT ALT GUI CMD WIN も可）。全角文字はマクロでは送れません。</p>
+        </details>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section id="secExt" hidden>
+  <div class="wrap">
+    <div class="row">
+      <button id="xTab_td" class="xtab on">タップダンス</button>
+      <button id="xTab_combo" class="xtab">コンボ</button>
+      <button id="xTab_ko" class="xtab">キーオーバーライド</button>
+    </div>
+    <p id="extHelp" class="hint" style="margin:0"></p>
+    <div id="extList"></div>
+  </div>
+</section>
+</main>
+
+<script id="snapshotData" type="application/json">"// Generated by Vial Keymap C Editor (https://vial-keymap-c-editor.pages.dev)\n\n#include QMK_KEYBOARD_H\n\n#ifdef QMK_SETTINGS\n#include \"qmk_settings.h\"\n#endif\n\n/* USER INCLUDE BEGIN */\n#include \"os_detection.h\"\n// SEND_STRING を JIS 配列のPC向けに変換する（* や = を正しく入力するため）\n#include \"sendstring_japanese.h\"\n// レイヤー表示ツールへ現在のレイヤーを知らせるために Raw HID を使う\n#include \"raw_hid.h\"\n// 設定ツールに初期設定（keymap.c に書いた割り当て）を返すため\n#include \"keymap_introspection.h\"\n\nenum custom_keycodes {\n    // VialのGUIで選べるよう、vial.jsonのcustomKeycodesと同じ順でQK_KB_0から割り当てる\n    MAC_SCREENSHOT = QK_KB_0,\n    LAYER_INFO,\n    SQL_SELECT_TMP,\n    LAYER_STATUS,\n    AUTO_CLICK,          // 押している間、左クリックを連打する（1 秒に 20 回）\n    AUTO_CLICK_5,        // 同（1 秒に 5 回）\n    AUTO_CLICK_10,       // 同（1 秒に 10 回）\n    AUTO_CLICK_30,       // 同（1 秒に 30 回）\n    AUTO_CLICK_50,       // 同（1 秒に 50 回）\n    AUTO_CLICK_100,      // 同（1 秒に 100 回）\n    AUTO_CLICK_200,      // 同（1 秒に 200 回）\n    AUTO_CLICK_500,      // 同（1 秒に 500 回: USB の 1ms ごとの送信で出せる上限）\n};\n/* USER INCLUDE END */\n\n/* GENERATED CODE BEGIN */\n\nconst uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {\n    [0] = LAYOUT(\n         (QK_LGUI|KC_D),            KC_Q,            KC_W,            KC_E,\n                   KC_R,            KC_T,            KC_Y,            KC_U,\n                   KC_I,            KC_O,            KC_P,   KC_AUDIO_MUTE,\n                 KC_TAB,            KC_A,            KC_S,            KC_D,\n                   KC_F,            KC_G,            KC_H,            KC_J,\n                   KC_K,            KC_L,        KC_MINUS,    KC_BACKSPACE,\n          KC_LEFT_SHIFT,            KC_Z,            KC_X,            KC_C,\n                   KC_V,            KC_B,            KC_N,            KC_M,\n               KC_COMMA,           KC_UP, LT(2,KC_LEFT_BRACKET),    KC_LEFT_CTRL,\n            KC_LEFT_GUI,     KC_LEFT_ALT, LT(1,KC_LANGUAGE_2),        KC_SPACE,\n               KC_ENTER, LT(1,KC_LANGUAGE_1),         KC_LEFT,         KC_DOWN,\n               KC_RIGHT\n    ),\n    [1] = LAYOUT(\n         KC_TRANSPARENT,           KC_F1,           KC_F2,           KC_F3,\n                  KC_F4,           KC_F5,           KC_F7,           KC_F8,\n                  KC_F9,          KC_F10,          KC_F11,  KC_TRANSPARENT,\n              KC_ESCAPE,            KC_1,            KC_2,            KC_3,\n                   KC_4,            KC_5,            KC_6,            KC_7,\n                   KC_8,            KC_9,            KC_0,       KC_DELETE,\n         KC_TRANSPARENT,        KC_EQUAL, KC_INTERNATIONAL_3, KC_RIGHT_BRACKET,\n           KC_BACKSLASH,    KC_SEMICOLON,        KC_QUOTE,        KC_SLASH,\n                 KC_DOT,           KC_UP,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT, LT(6,KC_TRANSPARENT),  KC_TRANSPARENT,\n         KC_TRANSPARENT, LT(6,KC_TRANSPARENT),         KC_LEFT,         KC_DOWN,\n               KC_RIGHT\n    ),\n    [2] = LAYOUT(\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,           KC_F6,  KC_TRANSPARENT,\n              KC_INSERT,  KC_TRANSPARENT,          KC_F12,  KC_TRANSPARENT,\n               KC_GRAVE,  KC_TRANSPARENT,      QK_MACRO_1,  KC_TRANSPARENT,\n        KC_PRINT_SCREEN,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  (QK_LGUI|KC_L), (QK_LSFT|KC_INTERNATIONAL_1),       KC_DELETE,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,         KC_MENU,\n         KC_TRANSPARENT,      KC_PAGE_UP,  KC_TRANSPARENT,    KC_CAPS_LOCK,\n         KC_TRANSPARENT,  KC_TRANSPARENT, LT(6,KC_TRANSPARENT),  KC_TRANSPARENT,\n         KC_TRANSPARENT, LT(6,KC_TRANSPARENT),         KC_HOME,    KC_PAGE_DOWN,\n                 KC_END\n    ),\n    [3] = LAYOUT(\n                 KC_F11,            KC_Q,            KC_W,            KC_E,\n                   KC_R,            KC_T,            KC_Y,            KC_U,\n                   KC_I,            KC_O,            KC_P,   KC_AUDIO_MUTE,\n                 KC_TAB,            KC_A,            KC_S,            KC_D,\n                   KC_F,            KC_G,            KC_H,            KC_J,\n                   KC_K,            KC_L,        KC_MINUS,    KC_BACKSPACE,\n          KC_LEFT_SHIFT,            KC_Z,            KC_X,            KC_C,\n                   KC_V,            KC_B,            KC_N,            KC_M,\n               KC_COMMA,           KC_UP, LT(5,KC_LEFT_BRACKET),     KC_LEFT_GUI,\n           KC_LEFT_CTRL,     KC_LEFT_ALT, LT(4,KC_LANGUAGE_2),        KC_SPACE,\n               KC_ENTER, LT(4,KC_LANGUAGE_1),         KC_LEFT,         KC_DOWN,\n               KC_RIGHT\n    ),\n    [4] = LAYOUT(\n         KC_TRANSPARENT,           KC_F1,           KC_F2,           KC_F3,\n                  KC_F4,           KC_F5,           KC_F7,           KC_F8,\n                  KC_F9,          KC_F10,          KC_F11,  KC_TRANSPARENT,\n              KC_ESCAPE,            KC_1,            KC_2,            KC_3,\n                   KC_4,            KC_5,            KC_6,            KC_7,\n                   KC_8,            KC_9,            KC_0,       KC_DELETE,\n         KC_TRANSPARENT,        KC_EQUAL, KC_INTERNATIONAL_3, KC_RIGHT_BRACKET,\n           KC_BACKSLASH,    KC_SEMICOLON,        KC_QUOTE,        KC_SLASH,\n                 KC_DOT,           KC_UP,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT, LT(6,KC_TRANSPARENT),  KC_TRANSPARENT,\n         KC_TRANSPARENT, LT(6,KC_TRANSPARENT),         KC_LEFT,         KC_DOWN,\n               KC_RIGHT\n    ),\n    [5] = LAYOUT(\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,           KC_F6,  KC_TRANSPARENT,\n              KC_INSERT,  KC_TRANSPARENT,          KC_F12,  KC_TRANSPARENT,\n               KC_GRAVE,  KC_TRANSPARENT,      QK_MACRO_1,  KC_TRANSPARENT,\n         MAC_SCREENSHOT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT, (QK_LCTL|QK_LGUI|KC_Q), (QK_LSFT|KC_INTERNATIONAL_1), (QK_LGUI|KC_BACKSPACE),\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,         KC_MENU,\n         KC_TRANSPARENT,      KC_PAGE_UP,  KC_TRANSPARENT,    KC_CAPS_LOCK,\n         KC_TRANSPARENT,  KC_TRANSPARENT, LT(6,KC_TRANSPARENT),  KC_TRANSPARENT,\n         KC_TRANSPARENT, LT(6,KC_TRANSPARENT),         KC_HOME,    KC_PAGE_DOWN,\n                 KC_END\n    ),\n    [6] = LAYOUT(\n         KC_TRANSPARENT,      QK_MACRO_0,      QK_MACRO_1,      QK_MACRO_2,\n             QK_MACRO_3,      QK_MACRO_4,      QK_MACRO_5,      QK_MACRO_6,\n             QK_MACRO_7,      QK_MACRO_8,      QK_MACRO_9,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT,         DM_PLY1,         DM_PLY2,   QK_BOOTLOADER,\n         KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,  KC_TRANSPARENT,\n             LAYER_INFO,  KC_TRANSPARENT,  KC_TRANSPARENT,         DM_REC1,\n                DM_REC2,      KC_PAGE_UP,           TG(7),  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,\n         KC_TRANSPARENT,           TG(7),         KC_HOME,    KC_PAGE_DOWN,\n                 KC_END\n    ),\n    [7] = LAYOUT(\n         KC_TRANSPARENT,           KC_NO,           KC_NO,           KC_NO,\n                  KC_NO,           KC_NO,           KC_NO,           KC_NO,\n                  KC_NO,           KC_NO,           KC_NO,  KC_TRANSPARENT,\n         KC_TRANSPARENT,  AUTO_CLICK_100,   AUTO_CLICK_50,   AUTO_CLICK_30,\n                  KC_NO,           KC_NO,           KC_NO,           KC_NO,\n                  KC_NO,           KC_NO,           KC_NO,  KC_TRANSPARENT,\n         KC_TRANSPARENT,           KC_NO,           KC_NO,           KC_NO,\n                  KC_NO,           KC_NO,           KC_NO,           KC_NO,\n                  KC_NO,           KC_NO,           TG(7),  KC_TRANSPARENT,\n         KC_TRANSPARENT,  KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,\n         KC_TRANSPARENT,           TG(7),  KC_TRANSPARENT,  KC_TRANSPARENT,\n         KC_TRANSPARENT\n    )\n};\n\n#if defined(ENCODER_MAP_ENABLE)\nconst uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {\n    [0] = {\n        { KC_MS_WH_RIGHT , KC_MS_WH_LEFT   },\n        { KC_AUDIO_VOL_UP, KC_AUDIO_VOL_DOWN }\n    },\n    [1] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { KC_TRANSPARENT , KC_TRANSPARENT  }\n    },\n    [2] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { (QK_LCTL|QK_LGUI|KC_LEFT), (QK_LCTL|QK_LGUI|KC_RIGHT) }\n    },\n    [3] = {\n        { KC_MS_WH_RIGHT , KC_MS_WH_LEFT   },\n        { KC_AUDIO_VOL_UP, KC_AUDIO_VOL_DOWN }\n    },\n    [4] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { KC_TRANSPARENT , KC_TRANSPARENT  }\n    },\n    [5] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { (QK_LCTL|KC_RIGHT), (QK_LCTL|KC_LEFT) }\n    },\n    [6] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { KC_TRANSPARENT , KC_TRANSPARENT  }\n    },\n    [7] = {\n        { KC_TRANSPARENT , KC_TRANSPARENT  },\n        { KC_TRANSPARENT , KC_TRANSPARENT  }\n    }\n};\n#endif\n\n// Tap Dance definitions\n#define TAP_DANCE_ENTRY(onTap, onHold, onDoubleTap, onTapHold, tappingTerm) ((vial_tap_dance_entry_t){.on_tap = onTap, .on_hold = onHold, .on_double_tap = onDoubleTap, .on_tap_hold = onTapHold, .custom_tapping_term = tappingTerm})\n#if VIAL_TAP_DANCE_ENTRIES > 0\nconst vial_tap_dance_entry_t default_tap_dance_entries[] = {\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200),\n    TAP_DANCE_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, 200)\n};\n#endif\n\n// Combo definitions\n#define COMBO_ENTRY(k1, k2, k3, k4, result) ((vial_combo_entry_t){.input ={k1, k2, k3, k4}, .output = result})\n#if VIAL_COMBO_ENTRIES > 0\nconst vial_combo_entry_t PROGMEM default_combo_entries[] = {\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO),\n    COMBO_ENTRY(KC_NO, KC_NO, KC_NO, KC_NO, KC_NO)\n};\n#endif\n\n// Macro buffer\n// マクロの初期設定。EEPROM の初期化時・設定ツールの「初期状態に戻す」で使う。形式は Vial のマクロ（マクロ同士は 0x00 で区切る）\n//   M0: キーボードの紹介文を入力する（190 バイト。最後に Enter は押さない）\n//     {LNG2}Hi! I'm typing this on ogm10-Jupiter: a 43-key Choc V2 keyboard with 2 rotary knobs and a 3-port USB hub, powered by RP2040 + QMK/Vial. https://github.com/OogamiZin/KeyBord.ogm10-Jupiter\n//   0x01 0x01 <kc> = キーを1回押す（0x91 英数 / 0x28 Enter / 0x50 ← / 0x52 ↑ / 0x4F →）、文字はそのまま入力\nconst uint8_t PROGMEM default_macro_buffer[] = {\n    0x01, 0x01, 0x91,   // 英数（Mac で日本語入力をオフ）\n    'H', 'i', '!', ' ', 'I', '\\'', 'm', ' ', 't', 'y', 'p', 'i', 'n', 'g', ' ', 't',\n    'h', 'i', 's', ' ', 'o', 'n', ' ', 'o', 'g', 'm', '1', '0', '-', 'J', 'u', 'p',\n    'i', 't', 'e', 'r', ':', ' ', 'a', ' ', '4', '3', '-', 'k', 'e', 'y', ' ', 'C',\n    'h', 'o', 'c', ' ', 'V', '2', ' ', 'k', 'e', 'y', 'b', 'o', 'a', 'r', 'd', ' ',\n    'w', 'i', 't', 'h', ' ', '2', ' ', 'r', 'o', 't', 'a', 'r', 'y', ' ', 'k', 'n',\n    'o', 'b', 's', ' ', 'a', 'n', 'd', ' ', 'a', ' ', '3', '-', 'p', 'o', 'r', 't',\n    ' ', 'U', 'S', 'B', ' ', 'h', 'u', 'b', ',', ' ', 'p', 'o', 'w', 'e', 'r', 'e',\n    'd', ' ', 'b', 'y', ' ', 'R', 'P', '2', '0', '4', '0', ' ', '+', ' ', 'Q', 'M',\n    'K', '/', 'V', 'i', 'a', 'l', '.', ' ', 'h', 't', 't', 'p', 's', ':', '/', '/',\n    'g', 'i', 't', 'h', 'u', 'b', '.', 'c', 'o', 'm', '/', 'O', 'o', 'g', 'a', 'm',\n    'i', 'Z', 'i', 'n', '/', 'K', 'e', 'y', 'B', 'o', 'r', 'd', '.', 'o', 'g', 'm',\n    '1', '0', '-', 'J', 'u', 'p', 'i', 't', 'e', 'r',\n    0x00,   // M0 の終わり\n    // M1: 英数に切り替えて SQL のひな形を入力し、From の行末（テーブル名の位置）にカーソルを置く\n    //   {LNG2}Select *{ENTER}From {ENTER}Where 1 = 1{ENTER}Order by 1{ENTER};{LEFT}{UP}x3{RIGHT}x5\n    0x01, 0x01, 0x91,   // 英数\n    'S', 'e', 'l', 'e', 'c', 't', ' ', '*',\n    0x01, 0x01, 0x28,   // Enter\n    'F', 'r', 'o', 'm', ' ',\n    0x01, 0x01, 0x28,   // Enter\n    'W', 'h', 'e', 'r', 'e', ' ', '1', ' ', '=', ' ', '1',\n    0x01, 0x01, 0x28,   // Enter\n    'O', 'r', 'd', 'e', 'r', ' ', 'b', 'y', ' ', '1',\n    0x01, 0x01, 0x28,   // Enter\n    ';',\n    0x01, 0x01, 0x50,   // ←\n    0x01, 0x01, 0x52, 0x01, 0x01, 0x52, 0x01, 0x01, 0x52,   // ↑ x3\n    0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f, 0x01, 0x01, 0x4f,   // → x5\n    0x00,   // M1 の終わり（M2 以降は空）\n};\n\n// Key Override definitions\n#if VIAL_KEY_OVERRIDE_ENTRIES > 0\nconst vial_key_override_entry_t default_key_override_entries[] = {\n    {\n        KC_NO, // trigger key\n        KC_NO, // replacement key\n        0xffff, // layer mask\n        0, // trigger mods\n        0, // negative mod mask\n        0, // suppressed mods\n        0 // options\n    },\n    {\n        KC_NO, // trigger key\n        KC_NO, // replacement key\n        0xffff, // layer mask\n        0, // trigger mods\n        0, // negative mod mask\n        0, // suppressed mods\n        0 // options\n    },\n    {\n        KC_NO, // trigger key\n        KC_NO, // replacement key\n        0xffff, // layer mask\n        0, // trigger mods\n        0, // negative mod mask\n        0, // suppressed mods\n        0 // options\n    },\n    {\n        KC_NO, // trigger key\n        KC_NO, // replacement key\n        0xffff, // layer mask\n        0, // trigger mods\n        0, // negative mod mask\n        0, // suppressed mods\n        0 // options\n    }\n};\n#endif\n\n// EEPROM が初期化されたときに、マクロの初期設定を書き込む。\n// （LTO を使っているため -Wl,-wrap では dynamic_keymap_macro_reset を差し替えられない。初期化のフックで書く）\nstatic bool jup_macro_defaults_pending = false;\nstatic void jup_write_default_macros(void) {\n    // マクロの初期設定は default_macro_buffer（上）\n    if (sizeof(default_macro_buffer) <= dynamic_keymap_macro_get_buffer_size()) {\n        dynamic_keymap_macro_set_buffer(0, sizeof(default_macro_buffer), (uint8_t *)default_macro_buffer);\n    }\n}\n// EEPROM 全体の初期化（VIA の初期化でマクロが空になったあとに呼ばれる）\nvoid eeconfig_init_user(void) {\n    jup_write_default_macros();\n}\n// VIA の設定が無効（初回やキーボード定義が変わったとき）なら、この直後にマクロが空にされるので、起動後に書く\nvoid via_init_kb(void) {\n    if (!via_eeprom_is_valid()) jup_macro_defaults_pending = true;\n}\nvoid keyboard_post_init_user(void) {\n    if (jup_macro_defaults_pending) {\n        jup_macro_defaults_pending = false;\n        jup_write_default_macros();\n    }\n}\n\n// Initialize Vial dynamic items\nvoid __real_dynamic_keymap_reset(void);\nvoid __wrap_dynamic_keymap_reset(void) {\n    __real_dynamic_keymap_reset();\n\n#if VIAL_TAP_DANCE_ENTRIES > 0\n    for (size_t i = 0; i < sizeof(default_tap_dance_entries) / sizeof(default_tap_dance_entries[0]); ++i) {\n        dynamic_keymap_set_tap_dance(i, &default_tap_dance_entries[i]);\n    }\n#endif\n#if VIAL_COMBO_ENTRIES > 0\n    for (size_t i = 0; i < sizeof(default_combo_entries) / sizeof(default_combo_entries[0]); ++i) {\n        dynamic_keymap_set_combo(i, &default_combo_entries[i]);\n    }\n#endif\n#if VIAL_KEY_OVERRIDE_ENTRIES > 0\n    for (size_t i = 0; i < sizeof(default_key_override_entries) / sizeof(default_key_override_entries[0]); ++i) {\n        dynamic_keymap_set_key_override(i, &default_key_override_entries[i]);\n    }\n#endif\n#ifdef QMK_SETTINGS\n    qmk_settings_t qs;\n    uint8_t* p_qs = (uint8_t*)&qs;\n    for (size_t i = 0; i < sizeof(qs); ++i) {\n        p_qs[i] = dynamic_keymap_get_qmk_settings(i);\n    }\n    #ifdef VIAL_DEFAULT_TAPPING\n        qs.tapping = VIAL_DEFAULT_TAPPING;\n    #endif\n    #ifdef VIAL_DEFAULT_AUTO_SHIFT\n        qs.auto_shift = VIAL_DEFAULT_AUTO_SHIFT;\n    #endif\n    #ifdef DEFAULT_GRAVE_ESC_OVERRIDE\n        qs.grave_esc_override = DEFAULT_GRAVE_ESC_OVERRIDE;\n    #endif\n\n    for (size_t i = 0; i < sizeof(qs); ++i) {\n        dynamic_keymap_set_qmk_settings(i, p_qs[i]);\n    }\n\n    #ifdef DEFAULT_KEYMAP_EECONFIG\n        keymap_config.raw = DEFAULT_KEYMAP_EECONFIG;\n        eeconfig_update_keymap(keymap_config.raw);\n    #endif\n\n    qmk_settings_init();\n#endif \n\n    uint16_t const macro_buffer_size = MIN(sizeof(default_macro_buffer), dynamic_keymap_macro_get_buffer_size());\n    dynamic_keymap_macro_set_buffer(0, macro_buffer_size, (uint8_t *)default_macro_buffer);\n}\n\n/* GENERATED CODE END */\n\n\n/* USER CODE BEGIN */\n// 左エンコーダーのプッシュ（マトリクス [0,0]）: Win 基本は Win+D、Mac 基本は F11（デスクトップを表示）。ほかのレイヤーは透過\n// （ogm9-Izanami の GP29 ダイレクトピン処理は不要なので削除）\n\n// ---- Dynamic Macro トリガー（キーの割り当てではなく、物理的なキー位置で判定）----\n// [Ctrlの位置] + [Shiftの位置] + [@の位置] を押したまま（いずれもレイヤー0基準の物理位置）\n//   [Mの位置] -> DM_REC1（記録開始）\n//   [Lの位置] -> DM_PLY1（再生）\n//   [Pの位置] -> DM_RSTP（記録停止）\n#define DM_POS_CTL_ROW  3   // Ctrl の位置 : matrix [3,0]\n#define DM_POS_CTL_COL  0\n#define DM_POS_SFT_ROW  2   // Shift の位置: matrix [2,0]\n#define DM_POS_SFT_COL  0\n#define DM_POS_AT_ROW   2   // @ の位置 : matrix [2,11]\n#define DM_POS_AT_COL  11\n#define DM_POS_REC_ROW  2   // M の位置   : matrix [2,7]\n#define DM_POS_REC_COL  7\n#define DM_POS_PLY_ROW  1   // L の位置   : matrix [1,9]\n#define DM_POS_PLY_COL  9\n#define DM_POS_STP_ROW  0   // P の位置 : matrix [0,10]\n#define DM_POS_STP_COL  10\n\nstatic bool     dm_trigger_active  = false;  // トリガー中のキー（押してから離すまで）\nstatic keypos_t dm_trigger_pos;\nstatic uint16_t dm_trigger_kc      = KC_NO;  // 実行する DM_* キーコード\nstatic bool     dm_in_playback     = false;  // マクロ再生中はトリガー判定をしない\n\n// マクロ再生中に Alt(Mac は Cmd)+Tab でウインドウを切り替えたら、Alt/Cmd を離した後に少し待つ\n// （切り替え先のウインドウが前面に来る前に、続きのキーが送られてしまうのを防ぐ）\n#define DM_ALT_TAB_DELAY_MS 300\nstatic bool dm_alt_tab_pending = false;\n\n// Ctrl / Shift / @ の位置のキーが「今まさに物理的に」押されているか\n// （イベントで追いかけると、マクロ再生で離しイベントが流れて状態がずれるため、マトリクスを直接見る）\nstatic bool dm_trigger_mods_held(void) {\n    return matrix_is_on(DM_POS_CTL_ROW, DM_POS_CTL_COL) &&\n           matrix_is_on(DM_POS_SFT_ROW, DM_POS_SFT_COL) &&\n           matrix_is_on(DM_POS_AT_ROW,  DM_POS_AT_COL);\n}\n\nstatic bool dm_is_pos(keyrecord_t *record, uint8_t row, uint8_t col) {\n    return record->event.key.row == row && record->event.key.col == col;\n}\n\n// ---- Mac 接続時（デフォルトレイヤー3）だけ Alt+Tab を Cmd+Tab に置き換える ----\n// Alt を押したまま Tab を押すと、Alt を Cmd に持ち替えて Tab を送る。\n// Alt を離すまで Cmd を押しっぱなしにするので、Tab を続けて押してアプリを選べる（Shift で逆順）。\n// 接続先OSで決まるデフォルトレイヤー（Mac = 3、それ以外 = 0）。housekeeping_task_user で設定\nstatic uint8_t os_default_layer = 0;\n\nstatic bool mac_cmd_tab_active = false;\n\nstatic bool mac_cmd_tab_process(uint16_t keycode, keyrecord_t *record) {\n    if (keycode == KC_TAB && record->event.pressed &&\n        os_default_layer == 3 &&\n        (mac_cmd_tab_active || (get_mods() & MOD_MASK_ALT))) {\n        if (!mac_cmd_tab_active) {\n            del_mods(MOD_MASK_ALT);\n            register_mods(MOD_BIT(KC_LGUI));\n            mac_cmd_tab_active = true;\n        }\n        return true; // Tab 自体は通常どおり送る\n    }\n    if (mac_cmd_tab_active && !record->event.pressed &&\n        (keycode == KC_LEFT_ALT || keycode == KC_RIGHT_ALT)) {\n        unregister_mods(MOD_BIT(KC_LGUI));\n        mac_cmd_tab_active = false;\n    }\n    return true;\n}\n\n// ---- 左上キー（左エンコーダー押し込み / LAYER_STATUS）長押し中のレイヤー固定 ----\n// デフォルトレイヤーにいるとき: 長押ししながら Q,W,E,R,T,Y,U,P の位置 -> レイヤー 1,2,3,4,5,6,7,0 に固定\n// 固定中（デフォルトレイヤー以外）: 長押ししながら どのキーを押しても デフォルトレイヤーに戻す\n// （キーの割り当てではなく物理的なキー位置で判定。長押し中に押したキーは PC に送らない）\n// 左ノブ押し込みに LAYER_STATUS 以外のキー（Win+D、F11 など）を割り当てたレイヤーでも同じように固定できる。\n// そのときの割り当てたキーは、押している間に別のキーを押さなかった場合だけ、離したときに送る。\nstatic bool     layer_key_held = false;\nstatic bool     layer_key_used = false;\nstatic uint16_t layer_key_kc   = KC_NO;   // 左ノブ押し込みに割り当てたキー（LAYER_STATUS 以外のとき）。離したときに送る\n\n// 左ノブ押し込みに割り当てたキーのうち、離したときにまとめて送れるもの（ふつうのキーと、修飾キーとの組み合わせ）\nstatic bool layer_key_tappable(uint16_t keycode) {\n    return keycode != KC_NO && keycode != KC_TRANSPARENT && keycode <= QK_MODS_MAX;\n}\n\n// 左ノブ押し込み（物理位置 [0,0]）に LAYER_STATUS 以外のキーを割り当てているときの処理。true を返したら処理済み\nstatic bool layer_key_alt_process(uint16_t keycode, keyrecord_t *record) {\n    if (record->event.key.row != 0 || record->event.key.col != 0) return false;\n    if (record->event.pressed) {\n        if (keycode == LAYER_STATUS || !layer_key_tappable(keycode)) return false;\n        layer_key_held = true;\n        layer_key_used = false;\n        layer_key_kc   = keycode;\n        return true;\n    }\n    if (layer_key_kc == KC_NO) return false;\n    uint16_t kc    = layer_key_kc;\n    layer_key_kc   = KC_NO;\n    layer_key_held = false;\n    if (!layer_key_used) tap_code16(kc);\n    return true;\n}\n\nstatic int8_t layer_lock_target(keypos_t key) {\n    if (key.row != 0) return -1;\n    if (key.col >= 1 && key.col <= 7) return key.col; // Q W E R T Y U -> 1〜7\n    if (key.col == 10) return 0;                      // P -> 0\n    return -1;\n}\n\nstatic bool layer_is_default(void) {\n    return layer_state == 0 && get_highest_layer(default_layer_state) == os_default_layer;\n}\n\nstatic void layer_lock(uint8_t layer) {\n    layer_clear();\n    if (layer >= os_default_layer) {\n        // デフォルトレイヤーの上に重ねる（透過キーはデフォルトレイヤーのキーになる）\n        default_layer_set(1UL << os_default_layer);\n        if (layer != os_default_layer) layer_on(layer);\n    } else {\n        // Mac 接続時にレイヤー0〜2を選んだ場合: レイヤー0を土台にする（透過キーはレイヤー0のキーになる）\n        default_layer_set(1UL << 0);\n        if (layer != 0) layer_on(layer);\n    }\n}\n\nstatic void layer_unlock(void) {\n    layer_clear();\n    default_layer_set(1UL << os_default_layer);\n}\n\n// true を返したらそのキーは処理済み（PC に送らない）\nstatic bool layer_key_combo_process(uint16_t keycode, keyrecord_t *record) {\n    if (!layer_key_held || keycode == LAYER_STATUS || !record->event.pressed) return false;\n    layer_key_used = true;\n    if (layer_is_default()) {\n        int8_t target = layer_lock_target(record->event.key);\n        if (target >= 0) layer_lock((uint8_t)target);\n    } else {\n        layer_unlock();\n    }\n    return true;\n}\n\n// ---- AUTO_CLICK: 押している間、左クリックを連打する ----\n// 1 秒あたりの回数は押したキーで決まる: AUTO_CLICK = 20 回, AUTO_CLICK_5 / _10 / _30 / _50 / _100 / _200 / _500 = 5 / 10 / 30 / 50 / 100 / 200 / 500 回\n// 押した瞬間を起点に、n 回目の押す/離すの切り替えを n * 500 / 回数 (ms) 後に行う。\n// 切り替えのたびに起点を取り直さないので、端数（30 回なら 16.67ms）や処理の遅れが積み重ならず、平均がちょうどその回数になる\nstatic uint16_t auto_click_rate_for(uint16_t keycode) {\n    switch (keycode) {\n        case AUTO_CLICK_5:  return 5;\n        case AUTO_CLICK_10: return 10;\n        case AUTO_CLICK_30: return 30;\n        case AUTO_CLICK_50: return 50;\n        case AUTO_CLICK_100: return 100;\n        case AUTO_CLICK_200: return 200;\n        case AUTO_CLICK_500: return 500;   // 1ms ごとに押す/離すを切り替える（USB の送信間隔 1ms が上限）\n        default:            return 20;   // AUTO_CLICK\n    }\n}\nstatic uint16_t auto_click_rate  = 20;\nstatic bool     auto_click_held  = false;\nstatic bool     auto_click_down  = false;\nstatic uint32_t auto_click_start = 0;\nstatic uint32_t auto_click_steps = 0;\n\nstatic void auto_click_task(void) {\n    if (!auto_click_held) return;\n    if (timer_elapsed32(auto_click_start) < auto_click_steps * 500 / auto_click_rate) return;\n    auto_click_steps++;\n    if (auto_click_down) {\n        unregister_code(KC_MS_BTN1);\n    } else {\n        register_code(KC_MS_BTN1);\n    }\n    auto_click_down = !auto_click_down;\n}\n\n// ---- 左ノブ押し込み + 右下キー（物理位置 [3,11]、レイヤー0 では →）で設定ツールを Chrome で開く ----\n// Mac: Spotlight で Google Chrome を起動 → 新しいタブ → URL を入力\n// Windows など: Win+R（ファイル名を指定して実行）に「chrome <URL>」を入力\n#define CONFIG_TOOL_URL \"https://oogamizin.github.io/KeyBord.ogm10-Jupiter/\"\n#define OPEN_TOOL_POS_ROW 3\n#define OPEN_TOOL_POS_COL 11\n\nstatic void open_config_tool(void) {\n    clear_mods();\n    clear_oneshot_mods();\n    tap_code(KC_LANGUAGE_2);              // 英数（IME オフ）\n    wait_ms(50);\n    if (os_default_layer == 3) {\n        tap_code16(LGUI(KC_SPACE));       // Spotlight\n        wait_ms(400);\n        SEND_STRING(\"Google Chrome\");\n        wait_ms(400);\n        tap_code(KC_ENTER);\n        wait_ms(1500);                    // Chrome が前面に来るまで\n        tap_code16(LGUI(KC_T));           // 新しいタブ\n        wait_ms(300);\n        SEND_STRING(CONFIG_TOOL_URL);\n    } else {\n        tap_code16(LGUI(KC_R));           // ファイル名を指定して実行\n        wait_ms(500);\n        SEND_STRING(\"chrome \" CONFIG_TOOL_URL);\n    }\n    tap_code(KC_ENTER);\n}\n// ---- DM_PLY1 / DM_PLY2 キーを「Ctrl・Shift・@ + L」と同じ動きにそろえる ----\n//   押したとき: 記録中なら記録を止める（記録していなければ何もしない）\n//   離したとき: 再生する。再生中は dm_in_playback を立てるので、Alt(Cmd)+Tab のあとの待ちも入る\n// Dynamic Macro の処理は process_record_user より先に動くので、その前の段階（pre_process）で横取りする\nbool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {\n    if (!dm_in_playback && (keycode == DM_PLY1 || keycode == DM_PLY2)) {\n        if (record->event.pressed) {\n            process_dynamic_macro(DM_RSTP, record);   // 記録中なら停止\n        } else {\n            dm_alt_tab_pending = false;\n            dm_in_playback     = true;\n            process_dynamic_macro(keycode, record);   // 離したときに再生\n            dm_in_playback     = false;\n            dm_alt_tab_pending = false;\n        }\n        return false;                                 // PC には送らない\n    }\n    return true;\n}\n\nbool process_record_user(uint16_t keycode, keyrecord_t *record) {\n    // 左ノブ押し込み + 右ノブ押し込み + Backspace（いずれも物理位置: [0,0] [0,11] [1,11]）の3つ同時押しで\n    // ブートローダー（QK_BOOT）に入る。マトリクスを直接見るので、レイヤーやキー割り当てに関係なく動く\n    if (record->event.pressed &&\n        matrix_is_on(0, 0) && matrix_is_on(0, 11) && matrix_is_on(1, 11)) {\n        reset_keyboard();\n        return false;\n    }\n    // 左ノブを押したまま右下キー → 設定ツールを開く（左ノブの単押し動作・レイヤー固定は行わない）\n    if (record->event.pressed && matrix_is_on(0, 0) &&\n        record->event.key.row == OPEN_TOOL_POS_ROW && record->event.key.col == OPEN_TOOL_POS_COL) {\n        layer_key_used = true;\n        open_config_tool();\n        return false;\n    }\n    if (layer_key_alt_process(keycode, record)) return false;\n    if (layer_key_combo_process(keycode, record)) return false;\n\n    // マクロ再生中: Alt/Cmd を押したまま Tab が押されたら覚えておく（待つのは post_process_record_user）\n    if (dm_in_playback && keycode == KC_TAB && record->event.pressed &&\n        (get_mods() & (MOD_MASK_ALT | MOD_MASK_GUI))) {\n        dm_alt_tab_pending = true;\n    }\n    mac_cmd_tab_process(keycode, record);\n\n    if (!dm_in_playback) {\n        if (record->event.pressed) {\n            if (dm_trigger_mods_held()) {\n                uint16_t dm = KC_NO;\n                if (dm_is_pos(record, DM_POS_REC_ROW, DM_POS_REC_COL)) {\n                    dm = DM_REC1;\n                } else if (dm_is_pos(record, DM_POS_PLY_ROW, DM_POS_PLY_COL)) {\n                    dm = DM_PLY1;\n                } else if (dm_is_pos(record, DM_POS_STP_ROW, DM_POS_STP_COL)) {\n                    dm = DM_RSTP;\n                }\n                if (dm != KC_NO) {\n                    dm_trigger_active = true;\n                    dm_trigger_pos    = record->event.key;\n                    dm_trigger_kc     = dm;\n                    if (dm == DM_PLY1) {\n                        // 記録中なら先に停止してから再生する（サクラエディタと同じ挙動）\n                        // 記録中でなければ何も起きない\n                        process_dynamic_macro(DM_RSTP, record);\n                    }\n                    process_dynamic_macro(dm, record);  // RSTP は押したときに動く\n                    return false;                       // PCには送らない\n                }\n            }\n        } else if (dm_trigger_active && KEYEQ(record->event.key, dm_trigger_pos)) {\n            uint16_t kc       = dm_trigger_kc;\n            dm_trigger_active = false;\n            dm_trigger_kc     = KC_NO;\n            dm_in_playback    = (kc == DM_PLY1);\n            process_dynamic_macro(kc, record);          // REC / PLY は離したときに動く\n            dm_in_playback    = false;\n            dm_alt_tab_pending = false;\n            return false;                               // 離しもPCには送らない\n        }\n    }\n\n    switch (keycode) {\n        case AUTO_CLICK:\n        case AUTO_CLICK_5:\n        case AUTO_CLICK_10:\n        case AUTO_CLICK_30:\n        case AUTO_CLICK_50:\n        case AUTO_CLICK_100:\n        case AUTO_CLICK_200:\n        case AUTO_CLICK_500:\n            auto_click_held = record->event.pressed;\n            if (record->event.pressed) {\n                auto_click_rate  = auto_click_rate_for(keycode);\n                auto_click_down  = false;\n                auto_click_start = timer_read32();\n                auto_click_steps = 0;                                  // 0 回目（押した瞬間）にすぐ 1 回目を押す\n            } else if (auto_click_down) {\n                unregister_code(KC_MS_BTN1);\n                auto_click_down = false;\n            }\n            return false;\n\n        case SQL_SELECT_TMP:\n            if (record->event.pressed) {\n                // 英数(IMEオフ)に切り替えてからSQLのひな形を入力\n                tap_code(KC_LANGUAGE_2);\n                wait_ms(50);\n                SEND_STRING(\"Select *\\nFrom \\nWhere 1=1\\nOrder by 1\");\n                // 2行上(From の行)に戻って行末へ移動\n                tap_code(KC_UP);\n                tap_code(KC_UP);\n                if (os_default_layer == 3) {\n                    tap_code16(LGUI(KC_RIGHT));  // Mac: Cmd+→\n                } else {\n                    tap_code(KC_END);            // Windows など: End\n                }\n            }\n            return false;\n\n        case LAYER_STATUS:\n            if (record->event.pressed) {\n                layer_key_held = true;\n                layer_key_used = false;\n            } else {\n                layer_key_held = false;\n                if (!layer_key_used) {\n                    // 単押し: 現在有効なレイヤーとデフォルトレイヤーを入力する（例: \"Layer 4 (default 3: macOS)\"）\n                    uint8_t cur = get_highest_layer(layer_state | default_layer_state);\n                    // 英数(IMEオフ)に切り替えてから入力\n                    tap_code(KC_LANGUAGE_2);\n                    wait_ms(50);\n                    SEND_STRING(\"Layer \");\n                    send_char('0' + cur);\n                    SEND_STRING(\" (default \");\n                    send_char('0' + os_default_layer);\n                    if (os_default_layer == 3) {\n                        SEND_STRING(\": macOS)\");\n                    } else {\n                        SEND_STRING(\": Windows)\");\n                    }\n                }\n            }\n            return false;\n\n        case LAYER_INFO:\n            if (record->event.pressed) {\n                // 現在のデフォルトレイヤーに応じた文章を入力する\n                if (os_default_layer == 3) {\n                    SEND_STRING(\"The default layer is 3 for macOS.\");\n                } else {\n                    SEND_STRING(\"The default layer is 0 for Windows and other operating systems.\");\n                }\n            }\n            return false;\n\n        case MAC_SCREENSHOT:\n            if (record->event.pressed) {\n                // Shift + Command + Control を押す\n                register_code(KC_LSFT);\n                register_code(KC_LGUI);\n                register_code(KC_LCTL);\n\n                wait_ms(10);\n\n                // 4を押して離す\n                tap_code(KC_4);\n\n                // 修飾キーを離す\n                unregister_code(KC_LCTL);\n                unregister_code(KC_LGUI);\n                unregister_code(KC_LSFT);\n            }\n            return false;\n    }\n\n    return true;\n}\n\n// マクロ再生中の Alt(Cmd)+Tab: Alt/Cmd を離した（＝ウインドウが切り替わった）後に DM_ALT_TAB_DELAY_MS 待つ\n// （離すキーが PC に送られた後に呼ばれる）\nvoid post_process_record_user(uint16_t keycode, keyrecord_t *record) {\n    if (dm_alt_tab_pending && !record->event.pressed &&\n        (keycode == KC_LEFT_ALT || keycode == KC_RIGHT_ALT ||\n         keycode == KC_LEFT_GUI || keycode == KC_RIGHT_GUI)) {\n        dm_alt_tab_pending = false;\n        wait_ms(DM_ALT_TAB_DELAY_MS);\n    }\n}\n\n// ---- 設定ツール（docs/index.html）のレイヤー表示向け: 現在のレイヤー状態を Raw HID で知らせる ----\n// VIA / Vial が使っていない先頭バイト 0xF7 を、このキーボード専用のコマンドとして使う。\n//   PC -> キーボード: [0xF7, 0x01]            現在の状態を返す。同時に、以後 3 秒間の「変化通知」を申し込む\n//   キーボード -> PC: [0xF7, 0x01, 1, 最上位レイヤー, layer_state(4バイト LE), default_layer_state(4バイト LE), OS別デフォルトレイヤー]\n//   キーボード -> PC: [0xF7, 0x02, ...同じ内容]  申し込み中にレイヤーが変わったとき、キーボード側から送る通知\n// 表示ツールは 1 秒ごとに問い合わせ直すので、ツールを閉じれば 3 秒で通知は止まる（標準の Vial には影響しない）\n//\n// キー1個単位で「初期設定に戻す」ための問い合わせ（書き込みはしない。読むだけ）\n//   PC -> キーボード: [0xF7, 0x03, 位置(上位), 位置(下位)]  位置 = (レイヤー * MATRIX_ROWS + 行) * MATRIX_COLS + 列\n//   キーボード -> PC: [0xF7, 0x03, 位置(上位), 位置(下位), その位置から 14 キーぶんの初期キーコード（各 2 バイト、上位が先）]\n//   PC -> キーボード: [0xF7, 0x04, レイヤー, エンコーダー番号]\n//   キーボード -> PC: [0xF7, 0x04, レイヤー, エンコーダー番号, 反時計回り(2 バイト), 時計回り(2 バイト)]\n//   PC -> キーボード: [0xF7, 0x05]\n//   キーボード -> PC: [0xF7, 0x05, ビルド日時の文字列（例 \"Nov 18 2026 07:05:00\"、0 終端）]\n//   ※ 設定ツールはこの文字列と、GitHub Pages に公開した最新版（docs/firmware/latest.json）を比べて更新の有無を出す。\n//     公開する側（.github/scripts/publish_fw.py）は、.uf2 の中の \"JUPFW:\" に続く文字列を同じ版として読み取る。\n//   PC -> キーボード: [0xF7, 0x06, 位置(上位), 位置(下位)]\n//   キーボード -> PC: [0xF7, 0x06, 位置(上位), 位置(下位), 全体の長さ(上位), 全体の長さ(下位), その位置から 26 バイトぶんの default_macro_buffer]\n//   ※ 設定ツールのマクロ画面の「初期状態に戻す」で使う（読むだけ。書き込みは設定ツールの「書込」で行う）\n#define JUP_HID_ID            0xF7\n#define JUP_HID_GET           0x01\n#define JUP_HID_PUSH          0x02\n#define JUP_HID_DEFAULT_KEYS  0x03\n#define JUP_HID_DEFAULT_ENC   0x04\n#define JUP_HID_FW_BUILD      0x05\n#define JUP_HID_DEFAULT_MACRO 0x06\n#define JUP_HID_VERSION       1\n#define JUP_HID_SUBSCRIBE_MS  3000\n\n// ファームウェアの版（ビルド日時）。先頭の \"JUPFW:\" は .uf2 から版を探すための目印\nstatic const char jup_fw_build[] = \"JUPFW:\" __DATE__ \" \" __TIME__;\n\nstatic bool     jup_hid_subscribed   = false;\nstatic uint32_t jup_hid_sub_timer    = 0;\nstatic uint32_t jup_hid_sent_layer   = 0;\nstatic uint32_t jup_hid_sent_default = 0;\n\nstatic void jup_hid_fill(uint8_t *data, uint8_t kind) {\n    uint32_t ls = (uint32_t)layer_state;\n    uint32_t ds = (uint32_t)default_layer_state;\n    data[0]  = JUP_HID_ID;\n    data[1]  = kind;\n    data[2]  = JUP_HID_VERSION;\n    data[3]  = get_highest_layer(layer_state | default_layer_state);\n    data[4]  = ls & 0xFF;\n    data[5]  = (ls >> 8) & 0xFF;\n    data[6]  = (ls >> 16) & 0xFF;\n    data[7]  = (ls >> 24) & 0xFF;\n    data[8]  = ds & 0xFF;\n    data[9]  = (ds >> 8) & 0xFF;\n    data[10] = (ds >> 16) & 0xFF;\n    data[11] = (ds >> 24) & 0xFF;\n    data[12] = os_default_layer;\n    jup_hid_sent_layer   = ls;\n    jup_hid_sent_default = ds;\n}\n\n// VIA / Vial が知らないコマンドはここに回ってくる（返事は呼び出し元が送るので、ここでは raw_hid_send しない）\nvoid raw_hid_receive_kb(uint8_t *data, uint8_t length) {\n    if (length >= 13 && data[0] == JUP_HID_ID && data[1] == JUP_HID_GET) {\n        jup_hid_fill(data, JUP_HID_GET);\n        jup_hid_subscribed = true;\n        jup_hid_sub_timer  = timer_read32();\n        return;\n    }\n    if (length >= 32 && data[0] == JUP_HID_ID && data[1] == JUP_HID_DEFAULT_KEYS) {\n        const uint16_t total = (uint16_t)DYNAMIC_KEYMAP_LAYER_COUNT * MATRIX_ROWS * MATRIX_COLS;\n        uint16_t pos = ((uint16_t)data[2] << 8) | data[3];\n        for (uint8_t i = 0; i < 14; i++, pos++) {\n            uint16_t kc = 0;\n            if (pos < total) {\n                uint8_t layer = pos / (MATRIX_ROWS * MATRIX_COLS);\n                uint8_t rc    = pos % (MATRIX_ROWS * MATRIX_COLS);\n                kc = keycode_at_keymap_location_raw(layer, rc / MATRIX_COLS, rc % MATRIX_COLS);\n            }\n            data[4 + i * 2] = kc >> 8;\n            data[5 + i * 2] = kc & 0xFF;\n        }\n        return;\n    }\n    if (length >= 32 && data[0] == JUP_HID_ID && data[1] == JUP_HID_DEFAULT_MACRO) {\n        const uint16_t total = sizeof(default_macro_buffer);\n        uint16_t       off   = ((uint16_t)data[2] << 8) | data[3];\n        data[4] = total >> 8;\n        data[5] = total & 0xFF;\n        for (uint8_t i = 0; i < 26; i++, off++) data[6 + i] = off < total ? pgm_read_byte(&default_macro_buffer[off]) : 0;\n        return;\n    }\n    if (length >= 32 && data[0] == JUP_HID_ID && data[1] == JUP_HID_FW_BUILD) {\n        const char *v = jup_fw_build + 6;  // \"JUPFW:\" を飛ばす\n        uint8_t i = 0;\n        for (; v[i] && i < 29; i++) data[2 + i] = (uint8_t)v[i];\n        for (; i < 30; i++) data[2 + i] = 0;\n        return;\n    }\n#ifdef ENCODER_MAP_ENABLE\n    if (length >= 8 && data[0] == JUP_HID_ID && data[1] == JUP_HID_DEFAULT_ENC) {\n        uint16_t ccw = 0, cw = 0;\n        if (data[2] < DYNAMIC_KEYMAP_LAYER_COUNT && data[3] < NUM_ENCODERS) {\n            ccw = keycode_at_encodermap_location_raw(data[2], data[3], false);\n            cw  = keycode_at_encodermap_location_raw(data[2], data[3], true);\n        }\n        data[4] = ccw >> 8; data[5] = ccw & 0xFF;\n        data[6] = cw >> 8;  data[7] = cw & 0xFF;\n        return;\n    }\n#endif\n    data[0] = 0xFF; // id_unhandled（未対応コマンド）\n}\n\n// 申し込み中にレイヤーが変わったら通知する（housekeeping_task_user から毎周呼ぶ）\nstatic void jup_hid_task(void) {\n    if (!jup_hid_subscribed) return;\n    if (timer_elapsed32(jup_hid_sub_timer) > JUP_HID_SUBSCRIBE_MS) {\n        jup_hid_subscribed = false;\n        return;\n    }\n    if ((uint32_t)layer_state != jup_hid_sent_layer || (uint32_t)default_layer_state != jup_hid_sent_default) {\n        uint8_t buf[32] = {0};\n        jup_hid_fill(buf, JUP_HID_PUSH);\n        raw_hid_send(buf, sizeof(buf));\n    }\n}\n\n// ---- Vial のロック解除を早くする ----\n// Vial 本体の解除は 50 回の確認（1 回 0.1 秒以上）が必要で 5〜10 秒かかる。\n// 解除の確認中に Q と P の位置（VIAL_UNLOCK_COMBO と同じ）を FAST_UNLOCK_MS 押し続けたら、その時点で解除済みにする。\n// Vial の画面は次の問い合わせで「解除済み」を受け取って閉じる\nextern int vial_unlocked;\nextern int vial_unlock_in_progress;\n#define FAST_UNLOCK_MS 1000\nstatic bool     fast_unlock_holding = false;\nstatic uint16_t fast_unlock_timer = 0;\n\nstatic void fast_unlock_task(void) {\n    if (!vial_unlock_in_progress || !(matrix_is_on(0, 1) && matrix_is_on(0, 10))) {\n        fast_unlock_holding = false;\n        return;\n    }\n    if (!fast_unlock_holding) {\n        fast_unlock_holding = true;\n        fast_unlock_timer = timer_read();\n    } else if (timer_elapsed(fast_unlock_timer) >= FAST_UNLOCK_MS) {\n        vial_unlocked = 1;\n        vial_unlock_in_progress = 0;\n        fast_unlock_holding = false;\n    }\n}\n\n// 接続先OSに応じてデフォルトレイヤーを切り替える\n// Mac(macOS / iOS) -> レイヤー3、それ以外 -> レイヤー0\nvoid housekeeping_task_user(void) {\n    static os_variant_t applied_os = OS_UNSURE;\n    os_variant_t os = detected_host_os();\n    if (os != applied_os) {\n        applied_os = os;\n        if (os == OS_MACOS || os == OS_IOS) {\n            os_default_layer = 3;\n            layer_clear();\n            default_layer_set(1UL << 3);\n        } else {\n            os_default_layer = 0;\n            layer_clear();\n            default_layer_set(1UL << 0);\n        }\n    }\n    auto_click_task();\n    fast_unlock_task();\n    jup_hid_task();\n}\n\n/* USER CODE END */"</script>
+<script>window.SNAPSHOT_TEXT = JSON.parse(document.getElementById('snapshotData').textContent);</script>
+<script id="logic">
+'use strict';
+/* =====================================================================
+   ogm10-Jupiter ファームウェア初期値（keymap.c）編集ロジック
+   docs/index.html の JupiterCore からマクロ変換部分を取り込んでいる。
+   このスクリプトは DOM に触れない（Node でも読み込める）。
+   ===================================================================== */
+
+/* ---- マクロ変換（docs/index.html の JupiterCore より） ---- */
+const MacroCore = (() => {
+/* ---- キー定義 ---- */
+const KEYS = [];
+const byName = new Map();
+const byCode = new Map();
+function def(code, name, aliases, jis) {
+  const k = { code, name, jis: jis || '' };
+  KEYS.push(k); byCode.set(code, k); byName.set(name, k);
+  (aliases || []).forEach(a => byName.set(a, k));
+}
+for (let i = 0; i < 26; i++) def(0x04 + i, String.fromCharCode(65 + i));
+'1234567890'.split('').forEach((c, i) => def(0x1E + i, c));
+[
+  [0x28, 'ENTER', ['ENT', 'RETURN', 'RET']], [0x29, 'ESC', ['ESCAPE']], [0x2A, 'BSPC', ['BACKSPACE', 'BSPACE', 'BS']],
+  [0x2B, 'TAB'], [0x2C, 'SPACE', ['SPC']],
+  [0x2D, 'MINS', ['MINUS'], '-'], [0x2E, 'EQL', ['EQUAL'], '^'], [0x2F, 'LBRC', ['LEFT_BRACKET', 'LBRACKET'], '@'],
+  [0x30, 'RBRC', ['RIGHT_BRACKET', 'RBRACKET'], '['], [0x31, 'BSLS', ['BACKSLASH', 'BSLASH'], ']'], [0x32, 'NUHS', ['NONUS_HASH'], ']'],
+  [0x33, 'SCLN', ['SEMICOLON', 'SCOLON'], ';'], [0x34, 'QUOT', ['QUOTE'], ':'], [0x35, 'GRV', ['GRAVE', 'ZKHK'], '半角/全角'],
+  [0x36, 'COMM', ['COMMA'], ','], [0x37, 'DOT', [], '.'], [0x38, 'SLSH', ['SLASH'], '/'],
+  [0x39, 'CAPS', ['CAPS_LOCK', 'CAPSLOCK']],
+  [0x46, 'PSCR', ['PRINT_SCREEN', 'PSCREEN']], [0x47, 'SCRL', ['SCROLL_LOCK', 'SCROLLLOCK']], [0x48, 'PAUS', ['PAUSE', 'BRK']],
+  [0x49, 'INS', ['INSERT']], [0x4A, 'HOME'], [0x4B, 'PGUP', ['PAGE_UP']], [0x4C, 'DEL', ['DELETE']],
+  [0x4D, 'END'], [0x4E, 'PGDN', ['PAGE_DOWN', 'PGDOWN']],
+  [0x4F, 'RIGHT', ['RGHT'], '→'], [0x50, 'LEFT', [], '←'], [0x51, 'DOWN', [], '↓'], [0x52, 'UP', [], '↑'],
+  [0x53, 'NUM', ['NUM_LOCK', 'NUMLOCK', 'NLCK']], [0x54, 'PSLS', ['KP_SLASH']], [0x55, 'PAST', ['KP_ASTERISK']],
+  [0x56, 'PMNS', ['KP_MINUS']], [0x57, 'PPLS', ['KP_PLUS']], [0x58, 'PENT', ['KP_ENTER']],
+  [0x59, 'P1', ['KP_1']], [0x5A, 'P2', ['KP_2']], [0x5B, 'P3', ['KP_3']], [0x5C, 'P4', ['KP_4']], [0x5D, 'P5', ['KP_5']],
+  [0x5E, 'P6', ['KP_6']], [0x5F, 'P7', ['KP_7']], [0x60, 'P8', ['KP_8']], [0x61, 'P9', ['KP_9']], [0x62, 'P0', ['KP_0']],
+  [0x63, 'PDOT', ['KP_DOT']], [0x64, 'NUBS', ['NONUS_BACKSLASH', 'NONUS_BSLASH']], [0x65, 'APP', ['APPLICATION']], [0x66, 'KB_POWER', ['KB_PWR']], [0x67, 'PEQL', ['KP_EQUAL']],
+  [0x74, 'EXEC', ['EXECUTE']], [0x75, 'HELP'], [0x76, 'MENU'], [0x77, 'SLCT', ['SELECT']], [0x78, 'STOP'], [0x79, 'AGIN', ['AGAIN']], [0x7A, 'UNDO'],
+  [0x7B, 'CUT'], [0x7C, 'COPY'], [0x7D, 'PSTE', ['PASTE']], [0x7E, 'FIND'], [0x7F, 'KB_MUTE', ['_MUTE']], [0x80, '_VOLUP', ['KB_VOLUME_UP']], [0x81, '_VOLDOWN', ['KB_VOLUME_DOWN']],
+  [0x82, 'LCAP', ['LOCKING_CAPS_LOCK']], [0x83, 'LNUM', ['LOCKING_NUM_LOCK']], [0x84, 'LSCR', ['LOCKING_SCROLL_LOCK']], [0x85, 'PCMM', ['KP_COMMA']], [0x86, 'KP_EQUAL_AS400'],
+  [0x8C, 'INT6', ['INTERNATIONAL_6']], [0x8D, 'INT7', ['INTERNATIONAL_7']], [0x8E, 'INT8', ['INTERNATIONAL_8']], [0x8F, 'INT9', ['INTERNATIONAL_9']],
+  [0x92, 'LNG3', ['LANG3', 'LANGUAGE_3']], [0x93, 'LNG4', ['LANG4', 'LANGUAGE_4']], [0x94, 'LNG5', ['LANG5', 'LANGUAGE_5']], [0x95, 'LNG6', ['LANG6', 'LANGUAGE_6']],
+  [0x96, 'LNG7', ['LANG7', 'LANGUAGE_7']], [0x97, 'LNG8', ['LANG8', 'LANGUAGE_8']], [0x98, 'LNG9', ['LANG9', 'LANGUAGE_9']],
+  [0x99, 'ERAS', ['ALTERNATE_ERASE']], [0x9A, 'SYRQ', ['SYSTEM_REQUEST', 'SYSREQ']], [0x9B, 'CNCL', ['CANCEL']], [0x9C, 'CLR', ['CLEAR']], [0x9D, 'PRIR', ['PRIOR']],
+  [0x9E, 'RETN', ['RETURN_2']], [0x9F, 'SEPR', ['SEPARATOR']], [0xA0, 'OUT'], [0xA1, 'OPER'], [0xA2, 'CLAG', ['CLEAR_AGAIN']], [0xA3, 'CRSL', ['CRSEL']], [0xA4, 'EXSL', ['EXSEL']],
+  [0xBF, 'CPNL', ['CONTROL_PANEL']], [0xC0, 'ASST', ['ASSISTANT']], [0xC1, 'MCTL', ['MISSION_CONTROL']], [0xC2, 'LPAD', ['LAUNCHPAD']],
+  [0xD6, 'BTN6', ['MS_BTN6']], [0xD7, 'BTN7', ['MS_BTN7']], [0xD8, 'BTN8', ['MS_BTN8']],
+  [0x87, 'INT1', ['INTERNATIONAL_1', 'RO'], '\\ _'], [0x88, 'INT2', ['INTERNATIONAL_2', 'KANA'], 'かな'],
+  [0x89, 'INT3', ['INTERNATIONAL_3', 'JYEN', 'YEN'], '¥ |'], [0x8A, 'INT4', ['INTERNATIONAL_4', 'HENK'], '変換'],
+  [0x8B, 'INT5', ['INTERNATIONAL_5', 'MHEN'], '無変換'],
+  [0x90, 'LNG1', ['LANG1', 'LANGUAGE_1'], 'かな(Mac)'], [0x91, 'LNG2', ['LANG2', 'LANGUAGE_2'], '英数(Mac)'],
+  [0xA5, 'PWR', ['SYSTEM_POWER']], [0xA6, 'SLEP', ['SYSTEM_SLEEP']], [0xA7, 'WAKE', ['SYSTEM_WAKE']],
+  [0xA8, 'MUTE', ['AUDIO_MUTE']], [0xA9, 'VOLU', ['AUDIO_VOL_UP']], [0xAA, 'VOLD', ['AUDIO_VOL_DOWN']],
+  [0xAB, 'MNXT', ['MEDIA_NEXT_TRACK']], [0xAC, 'MPRV', ['MEDIA_PREV_TRACK']], [0xAD, 'MSTP', ['MEDIA_STOP']],
+  [0xAE, 'MPLY', ['MEDIA_PLAY_PAUSE']], [0xAF, 'MSEL', ['MEDIA_SELECT']], [0xB0, 'EJCT', ['MEDIA_EJECT']],
+  [0xB1, 'MAIL'], [0xB2, 'CALC', ['CALCULATOR']], [0xB3, 'MYCM', ['MY_COMPUTER']],
+  [0xB4, 'WSCH', ['WWW_SEARCH']], [0xB5, 'WHOM', ['WWW_HOME']], [0xB6, 'WBAK', ['WWW_BACK']],
+  [0xB7, 'WFWD', ['WWW_FORWARD']], [0xB8, 'WSTP', ['WWW_STOP']], [0xB9, 'WREF', ['WWW_REFRESH']],
+  [0xBA, 'WFAV', ['WWW_FAVORITES']], [0xBB, 'MFFD', ['MEDIA_FAST_FORWARD']], [0xBC, 'MRWD', ['MEDIA_REWIND']],
+  [0xBD, 'BRIU', ['BRIGHTNESS_UP']], [0xBE, 'BRID', ['BRIGHTNESS_DOWN']],
+  [0xCD, 'MS_U', ['MS_UP']], [0xCE, 'MS_D', ['MS_DOWN']], [0xCF, 'MS_L', ['MS_LEFT']], [0xD0, 'MS_R', ['MS_RIGHT']],
+  [0xD1, 'BTN1', ['MS_BTN1']], [0xD2, 'BTN2', ['MS_BTN2']], [0xD3, 'BTN3', ['MS_BTN3']], [0xD4, 'BTN4', ['MS_BTN4']], [0xD5, 'BTN5', ['MS_BTN5']],
+  [0xD9, 'WH_U', ['MS_WH_UP']], [0xDA, 'WH_D', ['MS_WH_DOWN']], [0xDB, 'WH_L', ['MS_WH_LEFT']], [0xDC, 'WH_R', ['MS_WH_RIGHT']],
+  [0xDD, 'ACL0', ['MS_ACCEL0']], [0xDE, 'ACL1', ['MS_ACCEL1']], [0xDF, 'ACL2', ['MS_ACCEL2']],
+  [0xE0, 'LCTL', ['LCTRL', 'LEFT_CTRL', 'CTRL', 'CTL', 'CONTROL']],
+  [0xE1, 'LSFT', ['LSHIFT', 'LEFT_SHIFT', 'SHIFT', 'SFT']],
+  [0xE2, 'LALT', ['LEFT_ALT', 'ALT', 'LOPT', 'OPT', 'OPTION']],
+  [0xE3, 'LGUI', ['LEFT_GUI', 'GUI', 'LCMD', 'CMD', 'COMMAND', 'LWIN', 'WIN']],
+  [0xE4, 'RCTL', ['RCTRL', 'RIGHT_CTRL']], [0xE5, 'RSFT', ['RSHIFT', 'RIGHT_SHIFT']],
+  [0xE6, 'RALT', ['RIGHT_ALT', 'ROPT', 'ALGR']], [0xE7, 'RGUI', ['RIGHT_GUI', 'RCMD', 'RWIN']],
+].forEach(([c, n, a, j]) => def(c, n, a, j));
+for (let i = 1; i <= 12; i++) def(0x39 + i, 'F' + i);
+for (let i = 13; i <= 24; i++) def(0x68 + i - 13, 'F' + i);
+
+const isMod = c => c >= 0xE0 && c <= 0xE7;
+const MAX_WAIT = 65024;
+
+function keyName(code) { const k = byCode.get(code); return k ? k.name : null; }
+function hex(n, w) { return '0x' + n.toString(16).toUpperCase().padStart(w, '0'); }
+
+/* 名前または16進数 → キーコード。分からなければ null */
+function resolveKey(s) {
+  let t = String(s).trim().toUpperCase();
+  if (/^0X[0-9A-F]{1,4}$/.test(t)) return parseInt(t.slice(2), 16);
+  if (t.startsWith('KC_')) t = t.slice(3);
+  const k = byName.get(t);
+  return k ? k.code : null;
+}
+
+function checkCode(kc) {
+  if (!(kc >= 1 && kc <= 0xFF00)) throw new Error('キーコード ' + hex(kc, 4) + ' はマクロで使えません');
+  return kc;
+}
+
+/* { } の中身 → 操作の配列 */
+function parseToken(inner) {
+  const t = inner.trim();
+  if (!t) throw new Error('{ } の中が空です');
+  let m = /^(?:WAIT|DELAY)\s*:\s*(\d+)$/i.exec(t);
+  if (m) {
+    const ms = Number(m[1]);
+    if (ms > MAX_WAIT) throw new Error('待機は最大 ' + MAX_WAIT + ' ms です');
+    return [{ t: 'wait', ms }];
+  }
+  if (t[0] === '+' || t[0] === '-') {
+    const kc = resolveKey(t.slice(1));
+    if (kc === null) throw new Error('キー名が分かりません: ' + t.slice(1).trim());
+    return [{ t: t[0] === '+' ? 'down' : 'up', kc: checkCode(kc) }];
+  }
+  let body = t, rep = 1;
+  m = /^(.*?)\s*\*\s*(\d+)$/.exec(t);
+  if (m) { body = m[1]; rep = Number(m[2]); if (rep < 1 || rep > 255) throw new Error('繰り返しは 1〜255 回です'); }
+  const parts = body.split('+').map(p => p.trim());
+  if (parts.some(p => !p)) throw new Error('「+」の前後にキー名が必要です');
+  const codes = parts.map(p => {
+    const kc = resolveKey(p);
+    if (kc === null) throw new Error('キー名が分かりません: ' + p);
+    return checkCode(kc);
+  });
+  let one;
+  if (codes.length === 1) {
+    one = [{ t: 'tap', kc: codes[0] }];
+  } else {
+    const mods = codes.slice(0, -1), last = codes[codes.length - 1];
+    if (!mods.every(isMod)) throw new Error('組み合わせは「修飾キー+…+キー」の順で書いてください');
+    const right = mods.map(c => c >= 0xE4);
+    const sameSide = right.every(r => r === right[0]);
+    if (last < 0x100 && !isMod(last) && sameSide) {
+      let bits = 0;
+      mods.forEach(c => { bits |= 1 << ((c - 0xE0) & 3); });
+      if (right[0]) bits |= 0x10;
+      one = [{ t: 'tap', kc: (bits << 8) | last }];
+    } else {
+      one = mods.map(c => ({ t: 'down', kc: c }));
+      if (isMod(last)) { one.push({ t: 'down', kc: last }); one.push({ t: 'up', kc: last }); }
+      else one.push({ t: 'tap', kc: last });
+      mods.slice().reverse().forEach(c => one.push({ t: 'up', kc: c }));
+    }
+  }
+  const out = [];
+  for (let i = 0; i < rep; i++) one.forEach(a => out.push(Object.assign({}, a)));
+  return out;
+}
+
+/* 編集用テキスト → { actions, errors[{pos,len,msg}] } */
+function parse(src) {
+  const actions = [], errors = [];
+  let text = '';
+  const flush = () => { if (text) { actions.push({ t: 'text', s: text }); text = ''; } };
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '{') {
+      if (src[i + 1] === '{') { text += '{'; i += 2; continue; }
+      const end = src.indexOf('}', i + 1);
+      const nl = src.indexOf('\n', i + 1);
+      if (end < 0 || (nl >= 0 && nl < end)) { errors.push({ pos: i, len: 1, msg: '「{」が閉じられていません（文字として使うなら {{ ）' }); i++; continue; }
+      try { flush(); parseToken(src.slice(i + 1, end)).forEach(a => actions.push(a)); }
+      catch (e) { errors.push({ pos: i, len: end - i + 1, msg: e.message }); }
+      i = end + 1; continue;
+    }
+    if (ch === '}') {
+      if (src[i + 1] === '}') { text += '}'; i += 2; continue; }
+      errors.push({ pos: i, len: 1, msg: '「}」に対応する「{」がありません（文字として使うなら }} ）' }); i++; continue;
+    }
+    if (ch === '\r' || ch === '\n') { i++; continue; }  /* エディタ上の改行は見た目だけで、送信されない */
+    const c = ch.charCodeAt(0);
+    if (ch === '\t' || (c >= 0x20 && c <= 0x7E)) text += ch;
+    else errors.push({ pos: i, len: 1, msg: '「' + ch + '」は送れません（半角英数字と記号のみ）' });
+    i++;
+  }
+  flush();
+  return { actions, errors };
+}
+
+/* 操作の配列 → キーボードに保存するバイト列（Vial マクロ形式 v2） */
+function serialize(actions) {
+  const out = [];
+  const code = (a, short, ext) => {
+    let kc = checkCode(a.kc);
+    if (kc < 0x100) { out.push(1, short, kc); return; }
+    if ((kc & 0xFF) === 0) kc = 0xFF00 | (kc >> 8);
+    out.push(1, ext, kc & 0xFF, kc >> 8);
+  };
+  for (const a of actions) {
+    if (a.t === 'text') { for (const ch of a.s) out.push(ch.charCodeAt(0)); }
+    else if (a.t === 'tap') code(a, 1, 5);
+    else if (a.t === 'down') code(a, 2, 6);
+    else if (a.t === 'up') code(a, 3, 7);
+    else if (a.t === 'wait') out.push(1, 4, (a.ms % 255) + 1, Math.floor(a.ms / 255) + 1);
+  }
+  return Uint8Array.from(out);
+}
+
+/* バイト列 → 操作の配列 */
+function deserialize(data) {
+  const actions = [];
+  const pushText = ch => {
+    const last = actions[actions.length - 1];
+    if (last && last.t === 'text') last.s += ch; else actions.push({ t: 'text', s: ch });
+  };
+  let i = 0;
+  while (i < data.length) {
+    if (data[i] !== 1) { pushText(String.fromCharCode(data[i])); i++; continue; }
+    if (i + 1 >= data.length) break;
+    const act = data[i + 1];
+    if (act >= 1 && act <= 3) {
+      if (i + 2 >= data.length) break;
+      actions.push({ t: ['tap', 'down', 'up'][act - 1], kc: data[i + 2] }); i += 3;
+    } else if (act >= 5 && act <= 7) {
+      if (i + 3 >= data.length) break;
+      let kc = data[i + 2] | (data[i + 3] << 8);
+      if (kc > 0xFF00) kc = (kc & 0xFF) << 8;
+      actions.push({ t: ['tap', 'down', 'up'][act - 5], kc }); i += 4;
+    } else if (act === 4) {
+      if (i + 3 >= data.length) break;
+      actions.push({ t: 'wait', ms: (data[i + 2] - 1) + (data[i + 3] - 1) * 255 }); i += 4;
+    } else { i += 2; }
+  }
+  return actions;
+}
+
+/* キーコード → { } の中に書く名前 */
+function codeToken(kc) {
+  if (kc < 0x100) return keyName(kc) || hex(kc, 2);
+  if (kc <= 0x1FFF && (kc & 0xFF) && !isMod(kc & 0xFF) && keyName(kc & 0xFF)) {
+    const bits = kc >> 8, side = (bits & 0x10) ? 'R' : 'L', names = [];
+    if (bits & 1) names.push(side + 'CTL');
+    if (bits & 2) names.push(side + 'SFT');
+    if (bits & 4) names.push(side + 'ALT');
+    if (bits & 8) names.push(side + 'GUI');
+    if (names.length) return names.join('+') + '+' + keyName(kc & 0xFF);
+  }
+  return hex(kc, 4);
+}
+
+/* 操作の配列 → 編集用テキスト */
+function format(actions) {
+  let out = '';
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    if (a.t === 'text') out += a.s.replace(/\r/g, '').replace(/\{/g, '{{').replace(/\}/g, '}}').replace(/\n/g, '{ENTER}\n');
+    else if (a.t === 'wait') out += '{WAIT:' + a.ms + '}';
+    else if (a.t === 'down') out += '{+' + codeToken(a.kc) + '}';
+    else if (a.t === 'up') out += '{-' + codeToken(a.kc) + '}';
+    else if (a.t === 'tap') {
+      let n = 1;
+      while (i + 1 < actions.length && actions[i + 1].t === 'tap' && actions[i + 1].kc === a.kc && n < 255) { n++; i++; }
+      out += '{' + codeToken(a.kc) + (n > 1 ? '*' + n : '') + '}';
+      if (a.kc === 0x28) out += '\n';  /* 読みやすさのための改行（送信されない） */
+    }
+  }
+  return out.replace(/\n+$/, '');
+}
+
+/* テキスト → { bytes, actions, errors } */
+function compile(src) {
+  const r = parse(src);
+  let bytes = new Uint8Array(0);
+  try { bytes = serialize(r.actions); } catch (e) { r.errors.push({ pos: 0, len: 0, msg: e.message }); }
+  return { bytes, actions: r.actions, errors: r.errors };
+}
+
+function splitMacros(buf, count) {
+  const out = [];
+  let s = 0;
+  for (let i = 0; i < buf.length && out.length < count; i++) {
+    if (buf[i] === 0) { out.push(buf.slice(s, i)); s = i + 1; }
+  }
+  while (out.length < count) out.push(new Uint8Array(0));
+  return out;
+}
+function joinMacros(list) {
+  const total = list.reduce((n, b) => n + b.length + 1, 0);
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const b of list) { out.set(b, p); p += b.length + 1; }
+  return out;
+}
+  return { KEYS, MAX_WAIT, isMod, keyName, resolveKey, parse, serialize, deserialize, format, compile, codeToken, splitMacros, joinMacros };
+})();
+
+/* ---- vial.json（埋め込み）と配置 ---- */
+const VIAL_JSON = {
+  "name": "ogm10-Jupiter",
+  "vendorId": "0x4F47",
+  "productId": "0x0A10",
+  "lighting": "none",
+  "customKeycodes": [
+    {
+      "name": "MAC_SCREENSHOT",
+      "title": "Mac の範囲指定スクリーンショット（Shift+Cmd+Ctrl+4）。選んだ範囲をクリップボードにコピーします",
+      "shortName": "MacSS"
+    },
+    {
+      "name": "LAYER_INFO",
+      "title": "接続先の OS で決まる基本レイヤーの説明を英文で入力します（Mac は 3、それ以外は 0）",
+      "shortName": "LyrInfo"
+    },
+    {
+      "name": "SQL_SELECT_TMP",
+      "title": "英数に切り替えてから SQL のひな形（Select * / From / Where 1=1 / Order by 1）を入力し、From の行末にカーソルを置きます",
+      "shortName": "SQLSel"
+    },
+    {
+      "name": "LAYER_STATUS",
+      "title": "単押し: 今のレイヤーと基本レイヤーを文字で入力します（例: Layer 4 (default 3: macOS)）。押しながら Q W E R T Y U の位置: レイヤー 1〜7 に固定、P の位置: レイヤー 0 に固定。固定中は、押しながらどのキーを押しても解除します",
+      "shortName": "LyrStat"
+    },
+    {
+      "name": "AUTO_CLICK",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 20 回）",
+      "shortName": "AutoClk20"
+    },
+    {
+      "name": "AUTO_CLICK_5",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 5 回）",
+      "shortName": "AutoClk5"
+    },
+    {
+      "name": "AUTO_CLICK_10",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 10 回）",
+      "shortName": "AutoClk10"
+    },
+    {
+      "name": "AUTO_CLICK_30",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 30 回）",
+      "shortName": "AutoClk30"
+    },
+    {
+      "name": "AUTO_CLICK_50",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 50 回）",
+      "shortName": "AutoClk50"
+    },
+    {
+      "name": "AUTO_CLICK_100",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 100 回）",
+      "shortName": "AutoClk100"
+    },
+    {
+      "name": "AUTO_CLICK_200",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 200 回）",
+      "shortName": "AutoClk200"
+    },
+    {
+      "name": "AUTO_CLICK_500",
+      "title": "押している間、マウスの左クリックを連打します（1 秒に 500 回）。USB の送信間隔（1ms）で出せる上限です",
+      "shortName": "AutoClk500"
+    }
+  ],
+  "matrix": {
+    "rows": 4,
+    "cols": 12
+  },
+  "layouts": {
+    "keymap": [
+      [
+        "0,0\n\n\n\n\n\n\n\n\ne",
+        "0,1\n\n\n\n\n\n\n\n\ne",
+        {
+          "x": 8
+        },
+        "1,0\n\n\n\n\n\n\n\n\ne",
+        "1,1\n\n\n\n\n\n\n\n\ne"
+      ],
+      [
+        {
+          "y": 0.25,
+          "w": 0.75
+        },
+        "0,0",
+        {
+          "x": 10.5,
+          "w": 0.75
+        },
+        "0,11"
+      ],
+      [
+        {
+          "y": -0.75,
+          "x": 0.75
+        },
+        "0,1",
+        "0,2",
+        "0,3",
+        "0,4",
+        "0,5",
+        "0,6",
+        "0,7",
+        "0,8",
+        "0,9",
+        "0,10"
+      ],
+      [
+        "1,0",
+        "1,1",
+        "1,2",
+        "1,3",
+        "1,4",
+        "1,5",
+        "1,6",
+        "1,7",
+        "1,8",
+        "1,9",
+        "1,10",
+        "1,11"
+      ],
+      [
+        {
+          "w": 1.5
+        },
+        "2,0",
+        "2,1",
+        "2,2",
+        "2,3",
+        "2,4",
+        "2,5",
+        "2,6",
+        "2,7",
+        "2,8",
+        {
+          "x": 0.5
+        },
+        "2,10",
+        "2,11"
+      ],
+      [
+        "3,0",
+        {
+          "x": 0.25
+        },
+        "3,1",
+        "3,2",
+        {
+          "x": 0.25
+        },
+        "3,3",
+        {
+          "w": 1.5
+        },
+        "3,4",
+        {
+          "w": 1.5
+        },
+        "3,6",
+        "3,7",
+        {
+          "x": 0.5
+        },
+        "3,9",
+        "3,10",
+        "3,11"
+      ]
+    ]
+  }
+};
+
+/* KLE 形式 → キー位置一覧（docs/index.html の parseKle と同じ） */
+function parseKle(rows) {
+  const keys = [];
+  let y = 0;
+  for (const row of rows) {
+    let x = 0, w = 1, h = 1, decal = false;
+    for (const item of row) {
+      if (typeof item === 'object') { if (item.x) x += item.x; if (item.y) y += item.y; if (item.w) w = item.w; if (item.h) h = item.h; if (item.d) decal = true; continue; }
+      const lab = String(item).split('\n'), rc = lab[0].split(',').map(Number);
+      const k = { x, y, w, h };
+      if (lab[9] === 'e') { k.enc = rc[0]; k.dir = rc[1]; } else { k.row = rc[0]; k.col = rc[1]; }
+      const opt = lab[8] ? lab[8].split(',').map(Number) : null;
+      if (!decal && !(opt && opt[1] > 0) && rc.length === 2 && rc.every(Number.isFinite)) keys.push(k);
+      x += w; w = 1; h = 1; decal = false;
+    }
+    y += 1;
+  }
+  return { keys, width: Math.max(1, ...keys.map(k => k.x + k.w)), height: Math.max(1, ...keys.map(k => k.y + k.h)) };
+}
+
+const KLE = parseKle(VIAL_JSON.layouts.keymap);
+/* LAYOUT の引数順 = 行・列の昇順（keyboard.json の LAYOUT と同じ並び） */
+const POSITIONS = KLE.keys.filter(k => k.enc === undefined)
+  .slice().sort((a, b) => a.row - b.row || a.col - b.col);
+const CUSTOM_KEYCODES = (VIAL_JSON.customKeycodes || []).map(c => c.name);
+const LAYER_COUNT = 8;
+const MACRO_SLOTS = 16;   /* Vial のマクロ個数（ファームから取得する値。config.h に上書きなし） */
+const TD_COUNT = 8;       /* VIAL_TAP_DANCE_ENTRIES (config.h) */
+const COMBO_COUNT = 8;    /* VIAL_COMBO_ENTRIES (config.h) */
+const KO_COUNT = 4;       /* VIAL_KEY_OVERRIDE_ENTRIES (config.h) */
+/* エンコーダーの押し込みが入っているマトリクス位置と、対応するエンコーダー番号 */
+const KNOB_OF_POS = { '0,0': 0, '0,11': 1 };
+
+/* =====================================================================
+   C ソースの走査（コメント・文字リテラル・文字列を読み飛ばす）
+   ===================================================================== */
+function isSpace(ch) { return ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n' || ch === '\f' || ch === '\v'; }
+
+/* コメントを空白に置き換えた文字列を返す（位置は元のまま、改行は保持） */
+function stripComments(text) {
+  const out = text.split('');
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') { out[i] = ' '; i++; }
+    } else if (ch === '/' && text[i + 1] === '*') {
+      out[i] = ' '; out[i + 1] = ' '; i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) { if (text[i] !== '\n') out[i] = ' '; i++; }
+      if (i < text.length) { out[i] = ' '; out[i + 1] = ' '; i += 2; }
+    } else if (ch === "'" || ch === '"') {
+      const q = ch; i++;
+      while (i < text.length && text[i] !== q) { if (text[i] === '\\') i++; i++; }
+      i++;
+    } else i++;
+  }
+  return out.join('');
+}
+
+/* openIdx にある開き括弧に対応する閉じ括弧の位置を返す（無ければ -1） */
+function findMatching(text, openIdx) {
+  const pairs = { '(': ')', '{': '}', '[': ']' };
+  const open = text[openIdx], close = pairs[open];
+  if (!close) return -1;
+  let depth = 0, i = openIdx;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; continue; }
+    if (ch === '/' && text[i + 1] === '*') { i += 2; while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i++; i += 2; continue; }
+    if (ch === "'" || ch === '"') { const q = ch; i++; while (i < text.length && text[i] !== q) { if (text[i] === '\\') i++; i++; } i++; continue; }
+    if (ch === open) depth++;
+    else if (ch === close) { depth--; if (depth === 0) return i; }
+    i++;
+  }
+  return -1;
+}
+
+/* 深さ0のカンマで分割する（コメント除去済みの文字列に対して使う。文字・文字列リテラルの中は数えない） */
+function splitTop(text, sep = ',') {
+  const out = [];
+  let depth = 0, cur = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      cur += ch; i++;
+      while (i < text.length && text[i] !== q) { if (text[i] === '\\') { cur += text[i]; i++; } if (i < text.length) { cur += text[i]; i++; } }
+      if (i < text.length) cur += text[i];
+      continue;
+    }
+    if (ch === '(' || ch === '{' || ch === '[') depth++;
+    else if (ch === ')' || ch === '}' || ch === ']') depth--;
+    if (ch === sep && depth === 0) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim() !== '' || out.length) out.push(cur);
+  return out.map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s !== '');
+}
+
+/* データブロック（= { ... };）の範囲を探す。clean は stripComments 済み（位置は元と同じ） */
+function findArrayBlock(clean, markerRe, what) {
+  const m = markerRe.exec(clean);
+  if (!m) throw new Error(what + ' が見つかりません');
+  const openIdx = clean.indexOf('{', m.index + m[0].length - 1);
+  if (openIdx < 0) throw new Error(what + ' の開始括弧が見つかりません');
+  const closeIdx = findMatching(clean, openIdx);
+  if (closeIdx < 0) throw new Error(what + ' の終了括弧が見つかりません');
+  let end = closeIdx + 1;
+  while (end < clean.length && isSpace(clean[end])) end++;
+  if (clean[end] === ';') end++;
+  return { start: m.index, bodyStart: openIdx + 1, bodyEnd: closeIdx, end };
+}
+
+const BLOCK_DEFS = [
+  { id: 'keymaps', what: 'keymaps 配列', re: /const\s+uint16_t\s+PROGMEM\s+keymaps\[\]\[MATRIX_ROWS\]\[MATRIX_COLS\]\s*=/ },
+  { id: 'encoders', what: 'encoder_map 配列', re: /const\s+uint16_t\s+PROGMEM\s+encoder_map\[\]\[NUM_ENCODERS\]\[NUM_DIRECTIONS\]\s*=/ },
+  { id: 'tapDance', what: 'default_tap_dance_entries 配列', re: /const\s+vial_tap_dance_entry_t\s+default_tap_dance_entries\[\]\s*=/ },
+  { id: 'combos', what: 'default_combo_entries 配列', re: /const\s+vial_combo_entry_t\s+PROGMEM\s+default_combo_entries\[\]\s*=/ },
+  { id: 'macros', what: 'default_macro_buffer 配列', re: /const\s+uint8_t\s+PROGMEM\s+default_macro_buffer\[\]\s*=/ },
+  { id: 'keyOverrides', what: 'default_key_override_entries 配列', re: /const\s+vial_key_override_entry_t\s+default_key_override_entries\[\]\s*=/ },
+];
+
+function findBlocks(text) {
+  const clean = stripComments(text);
+  const blocks = {};
+  for (const def of BLOCK_DEFS) blocks[def.id] = Object.assign({ id: def.id }, findArrayBlock(clean, def.re, def.what));
+  return { blocks, clean };
+}
+
+/* [n] = LAYOUT( ... ) / [n] = { ... } の形をしたレイヤー単位の塊を取り出す */
+function extractLayers(clean, bodyStart, bodyEnd, kind) {
+  const body = clean.slice(bodyStart, bodyEnd);
+  const layers = [];
+  const re = kind === 'layout' ? /\[(\d+)\]\s*=\s*LAYOUT\s*\(/g : /\[(\d+)\]\s*=\s*\{/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const openIdx = bodyStart + m.index + m[0].length - 1;
+    const closeIdx = findMatching(clean, openIdx);
+    if (closeIdx < 0 || closeIdx > bodyEnd) throw new Error('レイヤー ' + m[1] + ' の括弧が閉じていません');
+    layers[Number(m[1])] = clean.slice(openIdx + 1, closeIdx);
+    re.lastIndex = closeIdx - bodyStart + 1;
+  }
+  return layers;
+}
+
+/* { ... } の塊を順に取り出す（キーオーバーライド用） */
+function extractBraceGroups(clean, bodyStart, bodyEnd) {
+  const groups = [];
+  let i = bodyStart;
+  while (i < bodyEnd) {
+    if (clean[i] === '{') {
+      const close = findMatching(clean, i);
+      if (close < 0 || close > bodyEnd) break;
+      groups.push(clean.slice(i + 1, close));
+      i = close + 1;
+    } else i++;
+  }
+  return groups;
+}
+
+/* 関数呼び出し NAME( ... ) の引数リストを順に取り出す */
+function extractCalls(clean, bodyStart, bodyEnd, name) {
+  const out = [];
+  const re = new RegExp(name + '\\s*\\(', 'g');
+  const body = clean.slice(bodyStart, bodyEnd);
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const openIdx = bodyStart + m.index + m[0].length - 1;
+    const closeIdx = findMatching(clean, openIdx);
+    if (closeIdx < 0 || closeIdx > bodyEnd) throw new Error(name + ' の括弧が閉じていません');
+    out.push(splitTop(clean.slice(openIdx + 1, closeIdx)));
+    re.lastIndex = closeIdx - bodyStart + 1;
+  }
+  return out;
+}
+
+/* C の文字リテラル（'a', '\'', '\\', '\n', '\x41' など）→ バイト値 */
+function parseCharLiteral(tok) {
+  const inner = tok.slice(1, -1);
+  if (inner.length === 1) return inner.charCodeAt(0);
+  if (inner[0] === '\\' && inner.length >= 2) {
+    const e = inner[1];
+    const simple = { n: 10, t: 9, r: 13, '0': 0, '\\': 92, "'": 39, '"': 34, a: 7, b: 8, f: 12, v: 11 };
+    if (e === 'x') return parseInt(inner.slice(2), 16);
+    if (e in simple) return simple[e];
+    return e.charCodeAt(0);
+  }
+  throw new Error('文字リテラルとして読めません: ' + tok);
+}
+
+/* default_macro_buffer の中身 → バイト列 */
+function parseMacroBytes(clean, bodyStart, bodyEnd) {
+  const body = clean.slice(bodyStart, bodyEnd);
+  const tokens = splitTop(body);
+  const bytes = [];
+  for (const tok of tokens) {
+    if (/^0[xX][0-9a-fA-F]+$/.test(tok)) bytes.push(parseInt(tok, 16));
+    else if (/^\d+$/.test(tok)) bytes.push(Number(tok));
+    else if (tok.startsWith("'")) bytes.push(parseCharLiteral(tok));
+    else throw new Error('default_macro_buffer の要素として読めません: ' + tok);
+  }
+  return Uint8Array.from(bytes);
+}
+
+/* バイト列 → マクロごとのバイト列（0x00 区切り。末尾の区切りの後の空きは捨てる） */
+function splitMacroSegments(bytes) {
+  const segs = [];
+  let cur = [];
+  for (const b of bytes) {
+    if (b === 0) { segs.push(Uint8Array.from(cur)); cur = []; }
+    else cur.push(b);
+  }
+  if (cur.length) segs.push(Uint8Array.from(cur));
+  return segs;
+}
+
+/* マクロごとのバイト列 → べた書きのバイト列（各マクロの後に 0x00） */
+function joinMacroSegments(segs) {
+  const out = [];
+  for (const s of segs) { for (const b of s) out.push(b); out.push(0); }
+  return Uint8Array.from(out);
+}
+
+/* =====================================================================
+   keymap.c 全体の解析
+   ===================================================================== */
+function parseEncoderLayer(bodyText, layer) {
+  /* bodyText はレイヤーの { } の内側（コメント除去済み）。内側の { } を2つ取り出す */
+  const groups = [];
+  let i = 0;
+  while (i < bodyText.length) {
+    if (bodyText[i] === '{') {
+      let depth = 0, j = i;
+      for (; j < bodyText.length; j++) {
+        if (bodyText[j] === '{') depth++;
+        else if (bodyText[j] === '}') { depth--; if (depth === 0) break; }
+      }
+      groups.push(splitTop(bodyText.slice(i + 1, j)));
+      i = j + 1;
+    } else i++;
+  }
+  if (groups.length !== 2) throw new Error('encoder_map のレイヤー ' + layer + ' はエンコーダー2個ぶんではありません');
+  return groups;
+}
+
+function parseKeymapC(text) {
+  const { blocks, clean } = findBlocks(text);
+  const st = { text, blocks };
+
+  const layerBodies = extractLayers(clean, blocks.keymaps.bodyStart, blocks.keymaps.bodyEnd, 'layout');
+  st.layers = [];
+  for (let l = 0; l < LAYER_COUNT; l++) {
+    if (layerBodies[l] === undefined) throw new Error('keymaps にレイヤー ' + l + ' がありません');
+    st.layers.push(splitTop(layerBodies[l]));
+  }
+
+  const encBodies = extractLayers(clean, blocks.encoders.bodyStart, blocks.encoders.bodyEnd, 'brace');
+  st.encoders = [];
+  for (let l = 0; l < LAYER_COUNT; l++) {
+    if (encBodies[l] === undefined) throw new Error('encoder_map にレイヤー ' + l + ' がありません');
+    st.encoders.push(parseEncoderLayer(encBodies[l], l));
+  }
+
+  st.tapDance = extractCalls(clean, blocks.tapDance.bodyStart, blocks.tapDance.bodyEnd, 'TAP_DANCE_ENTRY');
+  st.combos = extractCalls(clean, blocks.combos.bodyStart, blocks.combos.bodyEnd, 'COMBO_ENTRY');
+  st.keyOverrides = extractBraceGroups(clean, blocks.keyOverrides.bodyStart, blocks.keyOverrides.bodyEnd).map(g => splitTop(g));
+  st.macroBytes = parseMacroBytes(clean, blocks.macros.bodyStart, blocks.macros.bodyEnd);
+  st.macroSegments = splitMacroSegments(st.macroBytes);
+  return st;
+}
+
+/* =====================================================================
+   検証
+   ===================================================================== */
+function validateState(st) {
+  const errors = [];
+  const need = POSITIONS.length;
+  if (!Array.isArray(st.layers) || st.layers.length !== LAYER_COUNT) errors.push('レイヤーは ' + LAYER_COUNT + ' 個必要です');
+  else st.layers.forEach((keys, l) => {
+    if (keys.length !== need) errors.push('レイヤー ' + l + ' のキーの数が ' + keys.length + ' 個です（' + need + ' 個必要）');
+    keys.forEach((v, i) => { if (!v || !String(v).trim()) errors.push('レイヤー ' + l + ' の ' + (i + 1) + ' 個目が空です'); });
+  });
+  if (!Array.isArray(st.encoders) || st.encoders.length !== LAYER_COUNT) errors.push('encoder_map は ' + LAYER_COUNT + ' レイヤー必要です');
+  else st.encoders.forEach((encs, l) => {
+    if (!encs || encs.length !== 2) { errors.push('レイヤー ' + l + ' のエンコーダーが2個ではありません'); return; }
+    encs.forEach((pair, e) => {
+      if (!pair || pair.length !== 2) { errors.push('レイヤー ' + l + ' のエンコーダー ' + e + ' は「反時計回り, 時計回り」の2つが必要です'); return; }
+      pair.forEach((v, d) => { if (!v || !String(v).trim()) errors.push('レイヤー ' + l + ' のエンコーダー ' + e + ' の ' + (d ? '時計回り' : '反時計回り') + ' が空です'); });
+    });
+  });
+  const checkEntries = (list, count, fields, label) => {
+    if (!Array.isArray(list) || list.length !== count) { errors.push(label + ' は ' + count + ' 個必要です（今は ' + (list ? list.length : 0) + ' 個）'); return; }
+    list.forEach((ent, i) => {
+      if (!ent || ent.length !== fields) { errors.push(label + ' ' + i + ' の項目数が合いません'); return; }
+      ent.forEach((v, j) => { if (v === undefined || v === null || !String(v).trim()) errors.push(label + ' ' + i + ' の ' + (j + 1) + ' 項目目が空です'); });
+    });
+  };
+  checkEntries(st.tapDance, TD_COUNT, 5, 'タップダンス');
+  checkEntries(st.combos, COMBO_COUNT, 5, 'コンボ');
+  checkEntries(st.keyOverrides, KO_COUNT, 7, 'キーオーバーライド');
+  if (st.tapDance) st.tapDance.forEach((ent, i) => {
+    if (ent && ent[4] !== undefined && !/^\d+$/.test(String(ent[4]).trim())) errors.push('タップダンス ' + i + ' の判定時間は数値で指定してください');
+  });
+  return errors;
+}
+
+/* =====================================================================
+   ブロックの生成
+   ===================================================================== */
+function genKeymapsBlock(layers) {
+  const out = ['const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {'];
+  layers.forEach((keys, l) => {
+    const w = Math.max(...keys.map(k => k.length));
+    const parts = keys.map((k, i) => (i < keys.length - 1 ? k.padEnd(w) + ',' : k));
+    out.push('    [' + l + '] = LAYOUT(');
+    for (let i = 0; i < parts.length; i += 4) out.push('        ' + parts.slice(i, i + 4).join(' ').trimEnd());
+    out.push('    )' + (l < layers.length - 1 ? ',' : ''));
+  });
+  out.push('};');
+  return out.join('\n');
+}
+
+function genEncodersBlock(encoders) {
+  const out = ['const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {'];
+  encoders.forEach((encs, l) => {
+    out.push('    [' + l + '] = {');
+    encs.forEach((pair, e) => out.push('        { ' + pair[0] + ', ' + pair[1] + ' }' + (e < encs.length - 1 ? ',' : '')));
+    out.push('    }' + (l < encoders.length - 1 ? ',' : ''));
+  });
+  out.push('};');
+  return out.join('\n');
+}
+
+function genTapDanceBlock(list) {
+  const out = ['const vial_tap_dance_entry_t default_tap_dance_entries[] = {'];
+  list.forEach((ent, i) => out.push('    TAP_DANCE_ENTRY(' + ent.join(', ') + ')' + (i < list.length - 1 ? ',' : '')));
+  out.push('};');
+  return out.join('\n');
+}
+
+function genCombosBlock(list) {
+  const out = ['const vial_combo_entry_t PROGMEM default_combo_entries[] = {'];
+  list.forEach((ent, i) => out.push('    COMBO_ENTRY(' + ent.join(', ') + ')' + (i < list.length - 1 ? ',' : '')));
+  out.push('};');
+  return out.join('\n');
+}
+
+const KO_LABELS = ['trigger key', 'replacement key', 'layer mask', 'trigger mods', 'negative mod mask', 'suppressed mods', 'options'];
+function genKeyOverridesBlock(list) {
+  const out = ['const vial_key_override_entry_t default_key_override_entries[] = {'];
+  list.forEach((ent, i) => {
+    out.push('    {');
+    ent.forEach((v, j) => out.push('        ' + v + (j < ent.length - 1 ? ',' : '') + ' // ' + KO_LABELS[j]));
+    out.push('    }' + (i < list.length - 1 ? ',' : ''));
+  });
+  out.push('};');
+  return out.join('\n');
+}
+
+function byteToken(b) {
+  if (b === 0x27) return "'\\''";
+  if (b === 0x5C) return "'\\\\'";
+  if (b >= 0x20 && b <= 0x7E) return "'" + String.fromCharCode(b) + "'";
+  return '0x' + b.toString(16).toUpperCase().padStart(2, '0');
+}
+
+function genMacroBlock(bytes) {
+  const tokens = Array.from(bytes, byteToken);
+  const out = ['const uint8_t PROGMEM default_macro_buffer[] = {'];
+  if (!tokens.length) out.push('    0x00');
+  for (let i = 0; i < tokens.length; i += 16) {
+    const line = tokens.slice(i, i + 16);
+    out.push('    ' + line.join(', ') + (i + 16 < tokens.length ? ',' : ''));
+  }
+  out.push('};');
+  return out.join('\n');
+}
+
+/* 編集後の state から keymap.c 全文を作る（データブロック以外は元のまま） */
+function generateKeymapC(st) {
+  const errors = validateState(st);
+  if (errors.length) return { text: null, errors };
+  const { blocks } = findBlocks(st.text);
+  const macroBytes = st.macroBytes !== undefined ? st.macroBytes : joinMacroSegments(st.macroSegments || []);
+  const repl = [
+    { span: blocks.keymaps, text: genKeymapsBlock(st.layers) },
+    { span: blocks.encoders, text: genEncodersBlock(st.encoders) },
+    { span: blocks.tapDance, text: genTapDanceBlock(st.tapDance) },
+    { span: blocks.combos, text: genCombosBlock(st.combos) },
+    { span: blocks.macros, text: genMacroBlock(macroBytes) },
+    { span: blocks.keyOverrides, text: genKeyOverridesBlock(st.keyOverrides) },
+  ].sort((a, b) => b.span.start - a.span.start);
+  let text = st.text;
+  for (const r of repl) text = text.slice(0, r.span.start) + r.text + text.slice(r.span.end);
+  return { text, errors: [] };
+}
+
+/* =====================================================================
+   レイヤーのテキスト入出力（docs/index.html のレイヤーテキストと同じ並び）
+   ===================================================================== */
+function layerToText(st, layer) {
+  const keys = st.layers[layer];
+  const lines = [];
+  let row = -1, cur = [];
+  POSITIONS.forEach((p, i) => {
+    if (p.row !== row) { if (cur.length) lines.push(cur.join(', ')); cur = []; row = p.row; }
+    cur.push(keys[i]);
+  });
+  if (cur.length) lines.push(cur.join(', '));
+  let out = lines.join(',\n');
+  st.encoders[layer].forEach((pair, e) => { out += '\nENC' + e + ': ' + pair[0] + ', ' + pair[1]; });
+  return out;
+}
+
+function layerFromText(text) {
+  let t = stripComments(String(text));
+  const enc = [];
+  t = t.replace(/^\s*ENC(\d+)\s*:\s*(.+)$/gim, (all, i, rest) => {
+    const parts = splitTop(rest.replace(/,\s*$/, ''));
+    if (parts.length !== 2) throw new Error('ENC' + i + ' は「反時計回り, 時計回り」の2つを指定してください');
+    enc[Number(i)] = parts;
+    return '';
+  });
+  t = t.trim();
+  const lm = /^(\[\s*\d+\s*\]\s*=\s*)?LAYOUT\s*\(/i.exec(t);
+  if (lm) {
+    const openIdx = lm[0].length - 1;
+    const closeIdx = findMatching(t, openIdx);
+    if (closeIdx < 0) throw new Error('LAYOUT の括弧が閉じていません');
+    t = t.slice(openIdx + 1, closeIdx);
+  }
+  const keys = t.trim() === '' ? [] : splitTop(t);
+  if (keys.length !== POSITIONS.length) throw new Error('キーの数が合いません（' + POSITIONS.length + ' 個必要、テキストは ' + keys.length + ' 個）');
+  return { keys, enc };
+}
+
+/* マクロ: バイト列 ⇄ 編集テキスト（スロット単位） */
+function macroTextsFromSegments(segs) {
+  const texts = [];
+  for (let i = 0; i < MACRO_SLOTS; i++) {
+    const seg = segs[i];
+    texts.push(seg && seg.length ? MacroCore.format(MacroCore.deserialize(seg)) : '');
+  }
+  return texts;
+}
+/* テキスト配列 → { segments, errors }（末尾の空スロットは切り落とす） */
+function macroSegmentsFromTexts(texts) {
+  const errors = [];
+  const compiled = texts.map((src, i) => {
+    const r = MacroCore.compile(src || '');
+    r.errors.forEach(e => errors.push('M' + i + ': ' + e.msg));
+    return r.bytes;
+  });
+  if (errors.length) return { segments: null, errors };
+  let last = -1;
+  compiled.forEach((b, i) => { if (b.length) last = i; });
+  const segs = last < 0 ? [new Uint8Array(0)] : compiled.slice(0, last + 1);
+  return { segments: segs, errors: [] };
+}
+
+const KeymapDefaults = {
+  MacroCore, VIAL_JSON, KLE, POSITIONS, CUSTOM_KEYCODES,
+  LAYER_COUNT, MACRO_SLOTS, TD_COUNT, COMBO_COUNT, KO_COUNT, KNOB_OF_POS,
+  stripComments, findMatching, splitTop, findBlocks,
+  parseKeymapC, validateState, generateKeymapC,
+  genKeymapsBlock, genEncodersBlock, genTapDanceBlock, genCombosBlock, genKeyOverridesBlock, genMacroBlock,
+  layerToText, layerFromText, splitMacroSegments, joinMacroSegments,
+  macroTextsFromSegments, macroSegmentsFromTexts,
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = KeymapDefaults;
+if (typeof window !== 'undefined') window.KeymapDefaults = KeymapDefaults;
+
+</script>
+<script id="ui">
+'use strict';
+/* ogm10-Jupiter 初期キー配置エディタ（画面側） */
+const K = window.KeymapDefaults;
+const $ = id => document.getElementById(id);
+
+const LAYER_NAMES = ['Win 基本', 'Win 数字', 'Win 機能', 'Mac 基本', 'Mac 数字', 'Mac 機能', 'マクロ', 'ユーザー'];
+const TD_FIELDS = ['タップ', '長押', '2回タップ', 'タップ→長押'];
+const KO_FIELDS = ['レイヤーマスク', 'トリガの修飾キー', '否定修飾マスク', '抑止する修飾キー', 'オプション'];
+
+let S = null;               /* parseKeymapC の結果 + macroTexts */
+let sourceName = '';
+let curLayer = 0;
+let sel = { type: 'key', pos: 0 };   /* type: 'key' | 'enc'（dir 0=反時計回り, 1=時計回り） */
+let curMacro = 0;
+let extKind = 'td';
+let savedFingerprint = '';
+
+function fingerprint() {
+  if (!S) return '';
+  return JSON.stringify([S.layers, S.encoders, S.tapDance, S.combos, S.keyOverrides, S.macroTexts]);
+}
+function isDirty() { return fingerprint() !== savedFingerprint; }
+
+function setStatus(msg, ok) {
+  const el = $('hdrStatus');
+  el.textContent = msg;
+  el.className = ok === true ? 'ok' : ok === false ? 'ng' : '';
+}
+function showErrors(errors) {
+  const box = $('globalErrors');
+  if (!errors || !errors.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = errors.map(e => '<li>' + escapeHtml(e) + '</li>').join('');
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------------- 読み込み ---------------- */
+function loadFromText(text, name) {
+  try {
+    const st = K.parseKeymapC(text);
+    st.macroTexts = K.macroTextsFromSegments(st.macroSegments);
+    S = st;
+    sourceName = name;
+    curLayer = 0; sel = { type: 'key', pos: 0 }; curMacro = 0;
+    savedFingerprint = fingerprint();
+    $('srcName').textContent = name;
+    showErrors(K.validateState(S));
+    renderAll();
+    setStatus('読み込みました', true);
+  } catch (e) {
+    setStatus('読み込めませんでした: ' + e.message, false);
+    showErrors([e.message]);
+  }
+}
+
+/* ---------------- キー配置 ---------------- */
+function shortLabel(v) {
+  if (v === 'KC_TRANSPARENT') return '▽ 透過';
+  if (v === 'KC_NO') return '✕ 無効';
+  return String(v).replace(/^KC_/, '');
+}
+function selValue() {
+  if (!S) return '';
+  if (sel.type === 'key') return S.layers[curLayer][sel.pos];
+  return S.encoders[curLayer][sel.enc][sel.dir];
+}
+function setSelValue(v) {
+  if (sel.type === 'key') S.layers[curLayer][sel.pos] = v;
+  else S.encoders[curLayer][sel.enc][sel.dir] = v;
+}
+function selLabel() {
+  if (sel.type === 'key') {
+    const p = K.POSITIONS[sel.pos];
+    const knob = K.KNOB_OF_POS[p.row + ',' + p.col];
+    return 'レイヤー ' + curLayer + '（' + LAYER_NAMES[curLayer] + '）／ ' + (knob !== undefined ? '左右'[knob] + 'ノブ押し込み' : 'キー ' + (sel.pos + 1)) + '（行 ' + p.row + '・列 ' + p.col + '）';
+  }
+  return 'レイヤー ' + curLayer + '（' + LAYER_NAMES[curLayer] + '）／ ' + '左右'[sel.enc] + 'ノブ ' + (sel.dir ? '↻ 時計回り' : '↺ 反時計回り');
+}
+
+function renderLayerTabs() {
+  const box = $('layerTabs');
+  box.innerHTML = '';
+  for (let l = 0; l < K.LAYER_COUNT; l++) {
+    const b = document.createElement('button');
+    b.className = 'lchip' + (l === curLayer ? ' on' : '');
+    b.textContent = l + ' ' + LAYER_NAMES[l];
+    b.addEventListener('click', () => { curLayer = l; renderKeys(); });
+    box.appendChild(b);
+  }
+}
+
+function renderBoard() {
+  const board = $('board');
+  board.innerHTML = '';
+  board.style.aspectRatio = K.KLE.width + ' / ' + K.KLE.height;
+  K.POSITIONS.forEach((p, idx) => {
+    const el = document.createElement('div');
+    el.className = 'k';
+    el.style.left = (p.x / K.KLE.width * 100) + '%';
+    el.style.top = (p.y / K.KLE.height * 100) + '%';
+    el.style.width = (p.w / K.KLE.width * 100) + '%';
+    el.style.height = (p.h / K.KLE.height * 100) + '%';
+    const inner = document.createElement('div');
+    const knob = K.KNOB_OF_POS[p.row + ',' + p.col];
+    if (knob !== undefined) {
+      el.classList.add('knobwrap');
+      inner.classList.add('knob');
+      const pair = S.encoders[curLayer][knob];
+      const lines = [
+        { part: 'ccw', label: '↺ ' + shortLabel(pair[0]), selHere: sel.type === 'enc' && sel.enc === knob && sel.dir === 0 },
+        { part: 'push', label: '● ' + shortLabel(S.layers[curLayer][idx]), selHere: sel.type === 'key' && sel.pos === idx },
+        { part: 'cw', label: '↻ ' + shortLabel(pair[1]), selHere: sel.type === 'enc' && sel.enc === knob && sel.dir === 1 },
+      ];
+      lines.forEach(ln => {
+        const s = document.createElement('span');
+        s.className = 'kn' + (ln.selHere ? ' on' : '');
+        s.textContent = ln.label;
+        s.title = ln.part === 'push' ? S.layers[curLayer][idx] : pair[ln.part === 'ccw' ? 0 : 1];
+        s.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (ln.part === 'push') sel = { type: 'key', pos: idx };
+          else sel = { type: 'enc', enc: knob, dir: ln.part === 'ccw' ? 0 : 1 };
+          renderKeys();
+        });
+        inner.appendChild(s);
+      });
+      el.title = '左/右ノブ（エンコーダー ' + knob + '）';
+    } else {
+      if (sel.type === 'key' && sel.pos === idx) el.classList.add('sel');
+      const val = S.layers[curLayer][idx];
+      if (val === 'KC_NO') el.classList.add('none');
+      const t = document.createElement('span'); t.className = 't'; t.textContent = idx + 1;
+      const m = document.createElement('span'); m.className = 'm' + (shortLabel(val).length > 7 ? ' long' : ''); m.textContent = shortLabel(val);
+      const s = document.createElement('span'); s.className = 's'; s.textContent = p.row + ',' + p.col;
+      inner.append(t, m, s);
+      el.title = val;
+      el.addEventListener('click', () => { sel = { type: 'key', pos: idx }; renderKeys(); });
+    }
+    if (sel.type === 'key' && sel.pos === idx) el.classList.add('sel');
+    el.appendChild(inner);
+    board.appendChild(el);
+  });
+}
+
+function renderKeyEditor() {
+  $('selLabel').textContent = S ? selLabel() : '—';
+  $('keyInput').value = S ? selValue() : '';
+}
+
+function renderKeys() {
+  if (!S) return;
+  renderLayerTabs();
+  renderBoard();
+  renderKeyEditor();
+  updateDirty();
+}
+
+function applyKey() {
+  const v = $('keyInput').value.trim().replace(/\s+/g, ' ');
+  if (!v) { setStatus('キーコードが空です', false); return; }
+  setSelValue(v);
+  if ($('advanceChk').checked && sel.type === 'key' && sel.pos < K.POSITIONS.length - 1) sel = { type: 'key', pos: sel.pos + 1 };
+  renderKeys();
+  setStatus('設定しました（ダウンロードで keymap.c に反映）', true);
+}
+
+/* ---------------- マクロ ---------------- */
+function macroCompile(i) { return K.MacroCore.compile(S.macroTexts[i] || ''); }
+
+function renderMacroList() {
+  const box = $('macroList');
+  box.innerHTML = '';
+  for (let i = 0; i < K.MACRO_SLOTS; i++) {
+    const r = macroCompile(i);
+    const b = document.createElement('button');
+    b.className = 'item' + (i === curMacro ? ' sel' : '') + (r.errors.length ? ' err' : '');
+    b.innerHTML = '<span class="id">M' + i + '</span><span class="pv">' + escapeHtml((S.macroTexts[i] || '').replace(/\s+/g, ' ').slice(0, 40)) + '</span><span class="sz">' + (r.errors.length ? 'エラー' : r.bytes.length + ' B') + '</span>';
+    b.addEventListener('click', () => { curMacro = i; renderMacro(); });
+    box.appendChild(b);
+  }
+}
+
+function renderMacro() {
+  if (!S) return;
+  renderMacroList();
+  $('macroTitle').textContent = 'M' + curMacro;
+  if (document.activeElement !== $('macroSrc')) $('macroSrc').value = S.macroTexts[curMacro] || '';
+  const r = macroCompile(curMacro);
+  $('macroSize').textContent = r.bytes.length + ' バイト';
+  const ul = $('macroErrors');
+  ul.innerHTML = r.errors.map(e => '<li>' + escapeHtml(e.msg) + '</li>').join('');
+  let total = 0, hasErr = false;
+  for (let i = 0; i < K.MACRO_SLOTS; i++) { const rr = macroCompile(i); total += rr.bytes.length + (rr.bytes.length || i <= lastNonEmptyMacro() ? 1 : 0); if (rr.errors.length) hasErr = true; }
+  $('macroTotal').textContent = hasErr ? 'エラーがあるため合計を計算できません' : 'default_macro_buffer 合計: ' + total + ' バイト（区切り含む）';
+  updateDirty();
+}
+function lastNonEmptyMacro() {
+  let last = -1;
+  for (let i = 0; i < K.MACRO_SLOTS; i++) if ((S.macroTexts[i] || '').trim() && macroCompile(i).bytes.length) last = i;
+  return last;
+}
+
+/* ---------------- 拡張 ---------------- */
+function kcInput(value, kind, idx, field) {
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = value;
+  inp.setAttribute('list', 'keycodeList');
+  inp.autocomplete = 'off'; inp.spellcheck = false;
+  inp.addEventListener('change', () => {
+    const v = inp.value.trim().replace(/\s+/g, ' ');
+    if (kind === 'td') S.tapDance[idx][field] = v;
+    else if (kind === 'combo') S.combos[idx][field] = v;
+    else S.keyOverrides[idx][field] = v;
+    updateDirty();
+  });
+  return inp;
+}
+function fieldBox(label, input) {
+  const d = document.createElement('label');
+  d.className = 'fld';
+  const s = document.createElement('span'); s.textContent = label;
+  d.append(s, input);
+  return d;
+}
+
+function renderExt() {
+  if (!S) return;
+  ['td', 'combo', 'ko'].forEach(k => $('xTab_' + k).classList.toggle('on', extKind === k));
+  $('extHelp').textContent =
+    extKind === 'td' ? 'タップダンスの初期値です。キー割当で TD(番号) を割り当てたキーで動きます。判定時間（tapping term）の単位は ms です。' :
+    extKind === 'combo' ? 'コンボの初期値です。入力のキー（最大4つ）を同時に押すと、出力のキーを送ります。使わない入力欄は KC_NO のままにします。' :
+    'キーオーバーライドの初期値です。数値欄は 10 進数のほか 0xffff のような 16 進数でも書けます。';
+  const box = $('extList');
+  box.innerHTML = '';
+  if (extKind === 'td') {
+    S.tapDance.forEach((ent, i) => {
+      const card = document.createElement('div'); card.className = 'xcard';
+      card.innerHTML = '<div class="xhead"><strong>TD' + i + '</strong></div>';
+      const row = document.createElement('div'); row.className = 'xslots';
+      TD_FIELDS.forEach((label, j) => row.appendChild(fieldBox(label, kcInput(ent[j], 'td', i, j))));
+      const term = document.createElement('input');
+      term.type = 'number'; term.value = ent[4]; term.min = '0';
+      term.addEventListener('change', () => { S.tapDance[i][4] = term.value.trim(); updateDirty(); });
+      row.appendChild(fieldBox('判定時間 (ms)', term));
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  } else if (extKind === 'combo') {
+    S.combos.forEach((ent, i) => {
+      const card = document.createElement('div'); card.className = 'xcard';
+      card.innerHTML = '<div class="xhead"><strong>コンボ ' + i + '</strong></div>';
+      const row = document.createElement('div'); row.className = 'xslots';
+      for (let j = 0; j < 4; j++) row.appendChild(fieldBox('入力 ' + (j + 1), kcInput(ent[j], 'combo', i, j)));
+      const ar = document.createElement('span'); ar.className = 'xarrow'; ar.textContent = '→';
+      row.appendChild(ar);
+      row.appendChild(fieldBox('出力', kcInput(ent[4], 'combo', i, 4)));
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  } else {
+    S.keyOverrides.forEach((ent, i) => {
+      const card = document.createElement('div'); card.className = 'xcard';
+      card.innerHTML = '<div class="xhead"><strong>キーオーバーライド ' + i + '</strong></div>';
+      const row = document.createElement('div'); row.className = 'xslots';
+      row.appendChild(fieldBox('トリガ', kcInput(ent[0], 'ko', i, 0)));
+      const ar = document.createElement('span'); ar.className = 'xarrow'; ar.textContent = '→';
+      row.appendChild(ar);
+      row.appendChild(fieldBox('置き換え', kcInput(ent[1], 'ko', i, 1)));
+      KO_FIELDS.forEach((label, j) => row.appendChild(fieldBox(label, kcInput(ent[2 + j], 'ko', i, 2 + j))));
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  }
+  updateDirty();
+}
+
+/* ---------------- 全体 ---------------- */
+function renderAll() {
+  renderKeys();
+  renderMacro();
+  renderExt();
+}
+function updateDirty() {
+  $('dirtyMark').hidden = !isDirty();
+}
+
+function switchTab(name) {
+  ['Keys', 'Macro', 'Ext'].forEach(n => {
+    $('tab' + n).classList.toggle('on', n === name);
+    $('sec' + n).hidden = n !== name;
+  });
+}
+
+function buildKeycodeList() {
+  const names = new Set();
+  K.MacroCore.KEYS.forEach(k => names.add('KC_' + k.name));
+  ['KC_BACKSPACE', 'KC_LEFT_BRACKET', 'KC_RIGHT_BRACKET', 'KC_LEFT_SHIFT', 'KC_RIGHT_SHIFT', 'KC_LEFT_CTRL', 'KC_RIGHT_CTRL',
+   'KC_CAPS_LOCK', 'KC_PRINT_SCREEN', 'KC_SCROLL_LOCK', 'KC_PAGE_UP', 'KC_PAGE_DOWN', 'KC_DELETE', 'KC_INSERT', 'KC_ESCAPE',
+   'KC_SEMICOLON', 'KC_QUOTE', 'KC_SLASH', 'KC_BACKSLASH', 'KC_MINUS', 'KC_EQUAL', 'KC_COMMA', 'KC_DOT', 'KC_GRAVE',
+   'KC_LANGUAGE_1', 'KC_LANGUAGE_2', 'KC_INTERNATIONAL_1', 'KC_INTERNATIONAL_3', 'KC_AUDIO_MUTE', 'KC_AUDIO_VOL_UP', 'KC_AUDIO_VOL_DOWN',
+   'KC_MS_WH_UP', 'KC_MS_WH_DOWN', 'KC_MS_WH_LEFT', 'KC_MS_WH_RIGHT', 'KC_MS_BTN1', 'KC_MS_BTN2',
+   'KC_TRANSPARENT', 'KC_NO', 'QK_BOOTLOADER', 'QK_BOOT', 'QK_REBOOT', 'QK_CLEAR_EEPROM', 'QK_GESC', 'CW_TOGGLE',
+   'DM_PLY1', 'DM_PLY2', 'DM_REC1', 'DM_REC2', 'DM_RSTP',
+   'MO(1)', 'TG(1)', 'TO(0)', 'DF(0)', 'OSL(1)', 'TT(1)', 'LT(1,KC_SPACE)', 'MT(MOD_LCTL,KC_A)']
+    .forEach(n => names.add(n));
+  for (let i = 0; i < 16; i++) names.add('QK_MACRO_' + i);
+  for (let i = 0; i < 8; i++) names.add('TD(' + i + ')');
+  K.CUSTOM_KEYCODES.forEach(n => names.add(n));
+  const dl = $('keycodeList');
+  dl.innerHTML = [...names].sort().map(n => '<option value="' + escapeHtml(n) + '">').join('');
+}
+
+/* ---------------- 生成・ダウンロード ---------------- */
+function collectForGenerate() {
+  const mres = K.macroSegmentsFromTexts(S.macroTexts);
+  if (mres.errors.length) return { errors: mres.errors };
+  const st = Object.assign({}, S, { macroBytes: K.joinMacroSegments(mres.segments) });
+  return { st };
+}
+function doValidate() {
+  if (!S) return false;
+  const c = collectForGenerate();
+  if (c.errors) { showErrors(c.errors); setStatus('マクロにエラーがあります', false); switchTab('Macro'); return false; }
+  const errors = K.validateState(c.st);
+  showErrors(errors);
+  if (errors.length) { setStatus('検証で ' + errors.length + ' 件の問題が見つかりました', false); return false; }
+  setStatus('検証 OK: そのまま keymap.c を生成できます', true);
+  return true;
+}
+function doDownload() {
+  if (!S) return;
+  if (!doValidate()) return;
+  const c = collectForGenerate();
+  const gen = K.generateKeymapC(c.st);
+  if (!gen.text) { showErrors(gen.errors); setStatus('生成できませんでした', false); return; }
+  const blob = new Blob([gen.text], { type: 'text/x-csrc;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'keymap.c';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  savedFingerprint = fingerprint();
+  updateDirty();
+  setStatus('keymap.c をダウンロードしました。元のファイルと差し替えてビルドしてください', true);
+}
+
+/* ---------------- 初期化 ---------------- */
+function init() {
+  buildKeycodeList();
+  $('tabKeys').addEventListener('click', () => switchTab('Keys'));
+  $('tabMacro').addEventListener('click', () => switchTab('Macro'));
+  $('tabExt').addEventListener('click', () => switchTab('Ext'));
+  $('xTab_td').addEventListener('click', () => { extKind = 'td'; renderExt(); });
+  $('xTab_combo').addEventListener('click', () => { extKind = 'combo'; renderExt(); });
+  $('xTab_ko').addEventListener('click', () => { extKind = 'ko'; renderExt(); });
+  $('btnApplyKey').addEventListener('click', applyKey);
+  $('keyInput').addEventListener('keydown', e => { if (e.key === 'Enter') applyKey(); });
+  $('btnDownload').addEventListener('click', doDownload);
+  $('btnValidate').addEventListener('click', doValidate);
+  $('btnSnapshot').addEventListener('click', () => loadFromText(window.SNAPSHOT_TEXT, '内蔵スナップショット'));
+  $('btnOpen').addEventListener('click', () => $('fileInput').click());
+  $('fileInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (f) loadFromText(await f.text(), f.name);
+    e.target.value = '';
+  });
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', async e => {
+    e.preventDefault();
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFromText(await f.text(), f.name);
+  });
+  $('macroSrc').addEventListener('input', () => {
+    S.macroTexts[curMacro] = $('macroSrc').value;
+    const r = macroCompile(curMacro);
+    $('macroSize').textContent = r.bytes.length + ' バイト';
+    $('macroErrors').innerHTML = r.errors.map(e => '<li>' + escapeHtml(e.msg) + '</li>').join('');
+    renderMacroList();
+    updateDirty();
+  });
+  $('btnLayerShow').addEventListener('click', () => { $('layerText').value = K.layerToText(S, curLayer); $('layerMsg').textContent = ''; });
+  $('btnLayerApply').addEventListener('click', () => {
+    try {
+      const r = K.layerFromText($('layerText').value);
+      S.layers[curLayer] = r.keys;
+      r.enc.forEach((pair, e) => { if (pair) S.encoders[curLayer][e] = pair; });
+      $('layerMsg').textContent = 'レイヤー ' + curLayer + ' に反映しました';
+      renderKeys();
+    } catch (e) { $('layerMsg').textContent = e.message; }
+  });
+  loadFromText(window.SNAPSHOT_TEXT, '内蔵スナップショット');
+}
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
